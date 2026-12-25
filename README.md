@@ -41,6 +41,8 @@ Everyone needs to be on the same Wi-Fi or home network. Guest, school and office
 3. Not in the list? Type the host's IP (the host sees it in the lobby) and press **JOIN**.
 4. The host presses **START THE VIOLENCE**.
 
+You can only join while the host is in the lobby. During a match the list says **IN A MATCH**, and **JOIN** works again once they're back. That also goes for anyone who drops out halfway.
+
 ### Match settings
 
 In the lobby, the host can press **CHANGE** next to **MATCH SETTINGS** (also in the Esc menu). Everyone sees the choices, only the host can change them. They start with the next match and are kept for next time. **BACK TO NORMAL** undoes everything.
@@ -124,8 +126,10 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 | `PerfTest.cs` | `-testperf dir` measures every screen and map, `-testpix dir` takes the same pictures every time, `-testnet file seconds` logs how smoothly others move |
 
 **Testing match settings:** add these when starting the game. Tests keep their own saved settings, away from yours.
-- `-autolobby -testsettings dir` checks every setting. It waits for a second copy with `-autojoin 127.0.0.1 -testsettingsjoin dir`, and later for another one.
+- `-autolobby -testsettings dir` checks every setting. It waits for a second copy with `-autojoin 127.0.0.1 -testsettingsjoin dir`.
 - `-autolobby -testskill 4` lets bots of each skill fight the next one up, 4 matches each, then plays whole matches with odd settings. With `-batchmode -nographics` it runs without a window, much faster than real time.
+
+**Testing joining:** start one copy with `-autolobby -testjoin dir` and a second with `-testjoiner dir`. It checks that people get in from the lobby and never during a match or on the end screen. Other tests that need a friend in the match: `-autolobby -autostart 1` starts it once one is in.
 
 **Keeping it fast:**
 - Models are built from many small shapes. `Batch.Weld` turns things that never move into one mesh, `Batch.Kit` does it for a model that exists many times, `Batch.Joint` for a moving limb. Put the `Own` marker on anything that moves or disappears by itself, or it gets welded to the ground.

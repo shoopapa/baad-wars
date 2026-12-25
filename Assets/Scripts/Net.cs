@@ -30,7 +30,7 @@ public static class Net {
     const int MAXLEN = 65536; static int PORT => Loader.Port; static int DISC => Loader.Port + 1; // Loader shares updates on Port + 2
     public static bool isHost; public static string status = ""; public static string myName = "Sheep";
     public static readonly ConcurrentDictionary<string, string> foundRaw = new ConcurrentDictionary<string, string>();
-    public static readonly Dictionary<string, string> found = new Dictionary<string, string>();
+    public static readonly Dictionary<string, string> found = new Dictionary<string, string>(); public static readonly HashSet<string> busy = new HashSet<string>(); // busy: the found ones that are in a match
 
     class Conn {
         public int id = -1; public float killAt; public TcpClient c; public readonly BlockingCollection<byte[]> outq = new BlockingCollection<byte[]>(); public volatile bool dead; int waiting;
@@ -90,7 +90,9 @@ public static class Net {
         while (inq.TryDequeue(out _)) { } while (gone.TryDequeue(out _)) { } local.Clear(); pending = null; pendingErr = null; pendingUpdate = null; isHost = false; if (Game.I) Game.I.ToMenu();
     }
     /// Tells them first, so they see why, then hangs up a second later in case they didn't go by themselves.
-    public static void Kick(int id) { foreach (var c in conns) if (c.id == id) { c.Send(Frame(Msg.Kicked, new byte[0])); c.Flush(); c.killAt = Time.unscaledTime + 1; } }
+    public static void Kick(int id) { foreach (var c in conns) if (c.id == id) Dismiss(c, "The host kicked you out"); }
+    static void Dismiss(Conn c, string why) { c.Send(Frame(Msg.Kicked, Pk.Enc(new object[] { why }))); c.Flush(); c.killAt = Time.unscaledTime + 1; }
+    public const string STARTED = "That match already started. Join when they're back in the lobby.";
     public static string LocalIP { get {
         if (ipCache != null) return ipCache;
         try { using var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0); s.Connect("192.168.255.254", 9); ipCache = ((IPEndPoint)s.LocalEndPoint).Address.ToString(); } catch { ipCache = "127.0.0.1"; }
@@ -104,22 +106,24 @@ public static class Net {
         if (pending != null) { server = new Conn(pending); pending = null; Sync.Reset(); status = "Connected"; ToServer(Msg.Hello, myName, Loader.Version.ToString()); }
         if (isHost) {
             while (listener != null && listener.Pending()) conns.Add(new Conn(listener.AcceptTcpClient()));
-            if (Time.unscaledTime > nextBeacon && beacon != null) { nextBeacon = Time.unscaledTime + 1; var b = Encoding.UTF8.GetBytes("BAAD2|" + Loader.Version + "|" + myName + "'s barn"); foreach (var t in new[] { IPAddress.Broadcast, IPAddress.Loopback }) try { beacon.Send(b, b.Length, new IPEndPoint(t, DISC)); } catch { } }
+            if (Time.unscaledTime > nextBeacon && beacon != null) { nextBeacon = Time.unscaledTime + 1; var b = Encoding.UTF8.GetBytes(Beacon); foreach (var t in new[] { IPAddress.Broadcast, IPAddress.Loopback }) try { beacon.Send(b, b.Length, new IPEndPoint(t, DISC)); } catch { } }
         } else if (server == null) Listen();
         foreach (var c in conns) if (c.killAt > 0 && Time.unscaledTime > c.killAt) c.Kill();
-        while (gone.TryDequeue(out var g)) { if (g == server) { Leave(); status = "Host went home"; return; } if (conns.Remove(g) && g.id >= 0) Game.I.ServerLeft(g.id); }
+        bool lost = false; while (gone.TryDequeue(out var g)) { if (g == server) { lost = true; continue; } if (conns.Remove(g) && g.id >= 0) Game.I.ServerLeft(g.id); }
         PollFast(); int n = 0;
         while (n++ < 2000 && inq.TryDequeue(out var q)) try {
             if (!isHost) { if (q.Item1 != server) continue; if (q.Item2 == Msg.State) Sync.FromHost(q.Item3, 0, q.Item3.Length); else if (q.Item2 == Msg.Link) Link(new Pk(q.Item3)); else Game.I.Client(q.Item2, new Pk(q.Item3)); }
-            else if (q.Item1.id < 0) { if (q.Item2 == Msg.Hello) {
+            else if (q.Item1.id < 0) { if (q.Item2 == Msg.Hello && q.Item1.killAt == 0) {
                 var pk = new Pk(q.Item3); string nm = null, ver = null; try { nm = pk.S(); ver = pk.S(); } catch { }
                 if (ver != Loader.Version.ToString()) q.Item1.Kill(); // different build: they need to update first
+                else if (G.phase != Phase.Lobby) { Debug.Log("Net: turned someone away, not in the lobby"); Dismiss(q.Item1, STARTED); }
                 else { q.Item1.id = nextId++; q.Item1.key = BitConverter.ToUInt32(Guid.NewGuid().ToByteArray(), 0) | 1; if (udp != null) q.Item1.Send(Frame(Msg.Link, Pk.Enc(new object[] { (int)q.Item1.key }))); Sync.Everyone = 5; Game.I.ServerJoin(q.Item1.id, nm); }
             } }
             else if (q.Item2 == Msg.State) Sync.FromFriend(q.Item1.id, q.Item1.clock, q.Item3, 0, q.Item3.Length);
             else Game.I.Server(q.Item1.id, q.Item2, new Pk(q.Item3));
         } catch (Exception e) { Debug.LogException(e); }
         for (int k = local.Count; k > 0 && local.Count > 0; k--) { var l = local.Dequeue(); try { Game.I.Server(l.Item1, l.Item2, new Pk(l.Item3)); } catch (Exception e) { Debug.LogException(e); } }
+        if (lost && server != null) { Leave(); status = "Host went home"; } // last, so if they said why, that's what you see
     }
 
     // ---------- the quick lane: key(4) kind(1) then the packet. Both sides keep saying hello, and use it only while the other one answers ----------
@@ -154,8 +158,15 @@ public static class Net {
     }
     static readonly EndPoint Any = new IPEndPoint(IPAddress.Any, 0);
 
+    /// What the host shouts every second. Older games show everything after the second | as the name, so the note has to read well there, and be short.
+    const string BUSY = " (busy)"; public static string Beacon => "BAAD2|" + Loader.Version + "|" + myName + "'s barn" + (G.phase == Phase.Lobby ? "" : BUSY);
+    public static void Heard(string ip, string s) {
+        var f = s.Split(new[] { '|' }, 3); if (f.Length != 3 || f[0] != "BAAD2" || !long.TryParse(f[1], out var v)) return; string n = f[2];
+        if (n.EndsWith(BUSY)) { found[ip] = n.Substring(0, n.Length - BUSY.Length); busy.Add(ip); return; } busy.Remove(ip);
+        found[ip] = n + (v > Loader.Version ? "  (new version!)" : v < Loader.Version ? "  (old version)" : "");
+    }
     static void Listen() {
         if (Loader.CustomPort) return; if (ear == null) try { ear = new UdpClient(); ear.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true); ear.Client.Bind(new IPEndPoint(IPAddress.Any, DISC)); } catch { ear = null; return; }
-        try { while (ear.Available > 0) { IPEndPoint ep = null; var s = Encoding.UTF8.GetString(ear.Receive(ref ep)); var f = s.Split(new[] { '|' }, 3); if (f.Length == 3 && f[0] == "BAAD2" && long.TryParse(f[1], out var v)) found[ep.Address.ToString()] = f[2] + (v > Loader.Version ? "  (new version!)" : v < Loader.Version ? "  (old version)" : ""); } } catch { }
+        try { while (ear.Available > 0) { IPEndPoint ep = null; var s = Encoding.UTF8.GetString(ear.Receive(ref ep)); Heard(ep.Address.ToString(), s); } } catch { }
     }
 }

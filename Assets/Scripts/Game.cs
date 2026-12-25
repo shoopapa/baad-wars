@@ -5,7 +5,7 @@ using UnityEngine;
 public class Game : MonoBehaviour {
     public static Game I; float startedAt, nextUpdateCheck; bool healthy;
     public const int BOTS_WON = -2; // G.winner when every human is out
-    const float OVER_TIME = 23; readonly int[] placed = new int[4]; readonly HashSet<int> ready = new HashSet<int>(); Phase seen; // the end screen
+    const float OVER_TIME = 23; readonly int[] placed = new int[4]; readonly HashSet<int> ready = new HashSet<int>(); // the end screen
     const float SPAWN_INVULN = 3f, BED_REST = 3f; const int BED_HEAL = 10; // beds heal this much every half second once nobody has hit them for BED_REST
     const float BED_TOUGH = .5f; // share of every player and bot hit that a bed actually takes. What the host can change (respawn time, bed strength, money, events...) is in MatchRules.cs
     readonly float[] bedHealAt = new float[4], bedOwed = new float[4]; // bedOwed: fractions of damage waiting to add up to a whole point
@@ -33,9 +33,12 @@ public class Game : MonoBehaviour {
             if (a[i] == "-autohost") { Net.Host("Host"); Net.ToServer(Msg.PickMap, int.Parse(a[i + 1])); Net.ToServer(Msg.Start, true); }
             if (a[i] == "-autojoin") Net.Join(a[i + 1], "Joiner");
             if (a[i] == "-autolobby") Net.Host("Host");
+            if (a[i] == "-autostart") StartCoroutine(StartWith(int.Parse(a[i + 1]))); // -autolobby -autostart N: starts once N friends are in
             if (a[i] == "-testsettings") StartCoroutine(GetComponent<UI>().TestSettings(a[i + 1]));
             if (a[i] == "-testsettingsjoin") StartCoroutine(GetComponent<UI>().TestSettingsJoin(a[i + 1]));
             if (a[i] == "-testskill") StartCoroutine(GetComponent<UI>().TestSkill(int.Parse(a[i + 1])));
+            if (a[i] == "-testjoin") StartCoroutine(GetComponent<UI>().TestJoin(a[i + 1]));
+            if (a[i] == "-testjoiner") StartCoroutine(GetComponent<UI>().TestJoiner(a[i + 1]));
             if (a[i] == "-testspec") StartCoroutine(TestSpec(a[i + 1]));
             if (a[i] == "-testemotes") StartCoroutine(GetComponent<UI>().TestEmotes(a[i + 1]));
             if (a[i] == "-skin") UI.MySkin = a[i + 1];
@@ -54,6 +57,7 @@ public class Game : MonoBehaviour {
             if (a[i] == "-testmap") StartCoroutine(TestMap(int.Parse(a[i + 1]), a[i + 2]));
         }
     }
+    System.Collections.IEnumerator StartWith(int n) { while (G.players.Count <= n) yield return null; yield return new WaitForSecondsRealtime(1); Net.ToServer(Msg.Start, true); }
     System.Collections.IEnumerator TestShop() { // run with -autohost N -testshop [dir for screenshots]
         var args = System.Environment.GetCommandLineArgs(); string dir = args[System.Array.IndexOf(args, "-testshop") + 1]; var c = PlayerCtl.I; WaitForSecondsRealtime W(float t) => new WaitForSecondsRealtime(t);
         void Snap(string n) => ScreenCapture.CaptureScreenshot(dir + "/" + n + ".png"); void Say(string n, bool ok) => Debug.Log($"TEST {(ok ? "pass" : "FAIL")}  {n}");
@@ -82,9 +86,9 @@ public class Game : MonoBehaviour {
         me.items[0] = 4; Kill(me, foe, "Rifle"); Say($"death drops one tier: gun {G.RangedLevel(me)}, bat {G.MeleeLevel(me)}", G.RangedLevel(me) == 4 && G.MeleeLevel(me) == 3); for (int n = 0; n < 5; n++) Kit(me); Say("first upgrade kept", G.RangedLevel(me) == 2 && G.MeleeLevel(me) == 2);
         yield return W(6); var bo = G.players.Values.First(p => p.bot); bo.res = new[] { 300, 100, 60 }; Say("bot rules same", G.CanBuy(bo, G.Shop[5]) == BuyState.Locked); Debug.Log("TEST done");
     }
-    System.Collections.IEnumerator TestSpec(string dir) { // -autohost 0 -testspec dir: dying puts you behind your teammates' eyes
+    System.Collections.IEnumerator TestSpec(string dir) { // -autohost 0 -testspec dir: dying puts you behind your teammates' eyes. With a friend too: -autolobby -autostart 1 -testspec dir
         WaitForSecondsRealtime W(float t) => new WaitForSecondsRealtime(t); void Snap(string n) => ScreenCapture.CaptureScreenshot(dir + "/" + n + ".png"); void Say(string n, bool ok) => Debug.Log($"TEST {(ok ? "pass" : "FAIL")}  {n}");
-        yield return W(3); var c = PlayerCtl.I; var me = G.Me; foreach (var b in G.players.Values.Where(p => p.bot && p.team > 1).Take(2).ToList()) { b.team = 0; SendPlayer(b); Spawn(b); }
+        while (G.phase != Phase.Playing) yield return null; yield return W(3); var c = PlayerCtl.I; var me = G.Me; foreach (var b in G.players.Values.Where(p => p.bot && p.team > 1).Take(2).ToList()) { b.team = 0; SendPlayer(b); Spawn(b); }
         List<PlayerInfo> Mates() => G.players.Values.Where(p => p != me && p.team == 0 && p.alive).OrderBy(p => p.id).ToList(); bool Inside(PlayerInfo p) => p != null && p.avatar && (c.cam.transform.position - p.avatar.Eye).magnitude < .05f && Quaternion.Angle(c.cam.transform.rotation, p.avatar.View) < 1; int Drawn(PlayerInfo p) => p.avatar.GetComponentsInChildren<Renderer>().Count(r => !r.forceRenderingOff && !(r is LineRenderer));
         yield return W(3.5f); yield return new WaitForEndOfFrame(); Say("three mates, nobody watched while alive", Mates().Count == 3 && c.watching == null); Kill(me, null, "test"); me.respawnAt = Time.time + 60; yield return W(.5f); yield return new WaitForEndOfFrame(); Say("a beat on your own death first", c.watching == null); yield return W(1.2f);
         yield return new WaitForEndOfFrame(); var first = c.watching; Say("then in a teammate's eyes", first != null && first.team == 0 && Inside(first) && Drawn(first) == 0 && first.avatar.GetComponentsInChildren<Collider>().Any(x => x.enabled)); Snap("mate"); yield return W(.3f);
@@ -100,7 +104,7 @@ public class Game : MonoBehaviour {
             if (!friend.alive) Spawn(friend); yield return W(4); Kill(friend, null, "test"); friend.respawnAt = Time.time + 9; Debug.Log($"TEST friend {friend.id} should watch {sn.name}, holding a sniper"); for (float t = 0; t < 13; t += Time.unscaledDeltaTime) { sn.held = Item.Sniper; yield return null; } Say("friend respawned", friend.alive); }
         Debug.Log("TEST done");
     }
-    System.Collections.IEnumerator TestMap(int map, string dir) { // -autolobby -testmap N dir, with two clients joining: checks geometry, team refit, late join
+    System.Collections.IEnumerator TestMap(int map, string dir) { // -autolobby -testmap N dir, with two clients joining: checks geometry, team refit
         WaitForSecondsRealtime W(float t) => new WaitForSecondsRealtime(t); void Snap(string n) => ScreenCapture.CaptureScreenshot(dir + "/" + n + ".png"); void Say(string n, bool ok) => Debug.Log($"TEST {(ok ? "pass" : "FAIL")}  {n}");
         for (float t = 0; t < 25 && G.players.Count < 3; t += .5f) yield return W(.5f); string Teams() => string.Join(",", G.players.Values.OrderBy(p => p.id).Select(p => (p.bot ? "b" : "") + p.team)); string before = Teams();
         Net.ToServer(Msg.PickMap, map); yield return W(1); Say($"lobby teams {before} -> {Teams()}", G.players.Values.All(p => p.team < G.TeamCount)); Snap("lobby"); yield return W(.5f);
@@ -129,7 +133,7 @@ public class Game : MonoBehaviour {
     public static bool TestBotsOnly; public float TestPile(int id) => pileAmt[id];
     public void TestSitOut() { var me = G.Me; me.alive = false; me.eliminated = true; SendPlayer(me); }
     public bool IsBlockAt(Vector3Int c) => blocks.ContainsKey(c);
-    public void ToMenu() { seen = Phase.Menu; G.mode = Mode.Battle; BattleRules.Forget(); Bots.End(); ClearWorld(); G.startAt = 0; G.phase = Phase.Menu; G.shopOpen = false; foreach (var p in G.players.Values) if (p.avatar) Destroy(p.avatar.gameObject); G.players.Clear(); G.myId = -1; G.feed.Clear(); G.banner = ""; ResetTeams(); BuildMap(Random.Range(0, G.MapNames.Length), true); }
+    public void ToMenu() { G.mode = Mode.Battle; BattleRules.Forget(); Bots.End(); ClearWorld(); G.startAt = 0; G.phase = Phase.Menu; G.shopOpen = false; foreach (var p in G.players.Values) if (p.avatar) Destroy(p.avatar.gameObject); G.players.Clear(); G.myId = -1; G.feed.Clear(); G.banner = ""; ResetTeams(); BuildMap(Random.Range(0, G.MapNames.Length), true); }
     static void ResetTeams() { for (int i = 0; i < 4; i++) G.teams[i] = new TeamInfo(); }
     void ClearWorld() {
         foreach (var b in blocks.Values) Destroy(b); blocks.Clear(); blockHp.Clear(); blockTeam.Clear(); foreach (var p in piles.Values) Destroy(p); piles.Clear();
@@ -178,22 +182,16 @@ public class Game : MonoBehaviour {
     /// After a map change: move anyone whose team doesn't exist on this map to the emptiest one.
     void FitTeams() { foreach (var p in G.players.Values.OrderBy(p => p.id).ToList()) if (p.team >= G.TeamCount) { p.team = -1; p.team = SmallestTeam(); SendPlayer(p); } }
     void SendRules() => Net.ToAll(Msg.Rules, BattleRules.Next.Code, BattleRules.Now.Code);
-    int SmallestTeam() => Enumerable.Range(0, G.TeamCount).Where(t => G.phase != Phase.Playing || G.teams[t].playing).OrderBy(t => G.players.Values.Count(p => p.team == t && !p.bot)).First();
+    int SmallestTeam() => Enumerable.Range(0, G.TeamCount).OrderBy(t => G.players.Values.Count(p => p.team == t && !p.bot)).First();
     public void ServerBegin(string n) { BuildMap(0, true); G.phase = Phase.Lobby; var p = new PlayerInfo { id = 0, name = n, skin = UI.MySkin }; G.players[0] = p; SendPlayer(p); BattleRules.Load(); SendRules(); SendPhase(); }
     void SendPhase() => Net.ToAll(Msg.PhaseSet, (int)G.phase, G.mapIndex, G.winner, Time.time - G.matchStart, overUntil - Time.time, placed[0], placed[1], placed[2], placed[3], (int)G.mode);
+    /// Only from the lobby: Net turns people away the rest of the time.
     public void ServerJoin(int id, string n) {
         if (n.Length > 16) n = n.Substring(0, 16); n = n.Replace("<", "").Replace(">", "");
-        int team = SmallestTeam(); var p = new PlayerInfo { id = id, name = n, team = team };
+        var p = new PlayerInfo { id = id, name = n, team = SmallestTeam() };
         Net.ToOne(id, Msg.Welcome, id, G.mapIndex); SendRules(); // before the map: it needs to know the gravity
-        if (G.phase == Phase.Playing) { // take a bot's seat
-            var open = Enumerable.Range(0, G.TeamCount).Where(t => G.teams[t].bed).ToList(); if (open.Count > 0 && !open.Contains(team)) p.team = open[0];
-            var b = G.players.Values.FirstOrDefault(x => x.bot && x.team == p.team); if (b != null) { G.players.Remove(b.id); if (b.avatar) Destroy(b.avatar.gameObject); Net.ToAll(Msg.Left, b.id); }
-        }
         G.players[id] = p; SendPhase(); foreach (var x in G.players.Values.ToList()) SendPlayer(x); for (int t = 0; t < 4; t++) SendTeam(t);
-        foreach (var kv in blockTeam) Net.ToOne(id, Msg.BlockSet, kv.Key, kv.Value);
-        for (int i = 0; i < 32; i++) pileSent[i] = -1;
         Feed($"{n} wandered into the barn");
-        if (G.phase == Phase.Playing) { Kit(p); BattleRules.Now.StartGear(p); Banner($"{n} JOINED THE FLOCK", 2); if (G.teams[p.team].bed) Spawn(p); else { p.eliminated = true; dirty.Add(id); } }
     }
     public void ServerLeft(int id) { var p = P(id); if (p != null) Remove(p, p.name + " ragequit"); }
     void Remove(PlayerInfo p, string why) { Feed(why); if (G.phase == Phase.Lobby) Net.ToAll(Msg.Notice, why); G.players.Remove(p.id); if (p.avatar) Destroy(p.avatar.gameObject); Net.ToAll(Msg.Left, p.id); if (G.phase == Phase.Playing) CheckWin(); }
@@ -253,7 +251,6 @@ public class Game : MonoBehaviour {
         G.winner = left.Count == 1 ? left[0] : left.Count == 0 ? -1 : BOTS_WON; G.phase = Phase.Over; if (G.winner >= 0) placed[G.winner] = 1; ready.Clear(); overUntil = Time.time + OVER_TIME; Bots.End(); SendPhase(); SendReady();
     }
     void SendReady() => Net.ToAll(Msg.Readies, ready.Count(id => G.players.ContainsKey(id)), G.players.Values.Count(p => !p.bot));
-    public void TestResend() => SendPhase();
     void SetBlock(Vector3Int c, int team) { if (team < 0) blockHp.Remove(c); else blockHp[c] = 1; Net.ToAll(Msg.BlockSet, c, team); }
 
     public void Server(int from, Msg m, Pk k) {
@@ -327,10 +324,10 @@ public class Game : MonoBehaviour {
         switch (m) {
             case Msg.Welcome: G.myId = k.I(); Net.ToServer(Msg.Skin, UI.MySkin); break;
             case Msg.PhaseSet: {
-                var ph = (Phase)k.I(); int mi = k.I(); G.winner = k.I(); G.matchStart = Time.time - k.F(); G.overEnds = Time.time + k.F(); for (int i = 0; i < 4; i++) G.places[i] = k.I(); G.mode = (Mode)k.I(); bool news = seen != ph; seen = ph; var was = G.phase; bool fresh = ph == Phase.Playing && (was != Phase.Playing || Net.isHost);
+                var ph = (Phase)k.I(); int mi = k.I(); G.winner = k.I(); G.matchStart = Time.time - k.F(); G.overEnds = Time.time + k.F(); for (int i = 0; i < 4; i++) G.places[i] = k.I(); G.mode = (Mode)k.I(); var was = G.phase; bool fresh = ph == Phase.Playing && (was != Phase.Playing || Net.isHost);
                 if (ph == Phase.Lobby && was == Phase.Playing) builtMap = -1; // ended early: clear up the half-played map
                 if (mi != builtMap || (fresh && !Net.isHost) || builtSky != (ph == Phase.Lobby)) BuildMap(mi, ph == Phase.Lobby); G.phase = ph; G.shopOpen = false; G.startAt = 0; foreach (var x in G.players.Values) x.emote = -1;
-                if (ph == Phase.Over && news) { bool w = G.Me != null && G.Me.team == G.winner; Sfx.Play2D(w ? "win" : "lose"); G.overAt = Time.time; G.ready = 0; var c = PlayerCtl.I.cam.transform; endPos = c.position; endRot = c.rotation; PlayerCtl.I.SetAlive(false); c.SetPositionAndRotation(endPos, endRot); }
+                if (ph == Phase.Over) { bool w = G.Me != null && G.Me.team == G.winner; Sfx.Play2D(w ? "win" : "lose"); G.overAt = Time.time; G.ready = 0; var c = PlayerCtl.I.cam.transform; endPos = c.position; endRot = c.rotation; PlayerCtl.I.SetAlive(false); c.SetPositionAndRotation(endPos, endRot); }
                 if (ph == Phase.Lobby) { foreach (var p in G.players.Values) if (p.avatar) { Destroy(p.avatar.gameObject); p.avatar = null; } G.feed.Clear(); G.banner = ""; PlayerCtl.I.SetAlive(false); foreach (var x in FindObjectsByType<Projectile>(FindObjectsSortMode.None)) Destroy(x.gameObject); }
                 if (ph == Phase.Playing) Net.status = ""; Debug.Log($"Phase {was} -> {ph}, map {mi}, places {string.Join(",", G.places)}, beds standing {beds.Count(b => b)}, blocks {blocks.Count}");
                 break; }
@@ -352,7 +349,7 @@ public class Game : MonoBehaviour {
                 if (t >= 0 && G.map != null) { o = Models.Block(t, G.map.root); Models.SetBlockLevel(o, G.teams[t].wool); o.transform.position = G.CellCenter(c); o.AddComponent<BlockTag>().cell = c; blocks[c] = o; blockTeam[c] = t; PlayerCtl.I.Duck(c); Sfx.Play("place", G.CellCenter(c)); } break; }
             case Msg.Countdown: { float s = k.F(); Debug.Log($"Countdown {s} at {Time.time:0.00}"); G.startAt = s > 0 ? Time.time + s : 0; Sfx.Play2D(s > 0 ? "ready" : "cancel"); break; }
             case Msg.Emote: { int id = k.I(), e = k.I(); if (id != G.myId && G.players.TryGetValue(id, out var p)) { p.emote = e; p.emoteAt = Time.time; } break; }
-            case Msg.Kicked: Net.Leave(); Net.status = "The host kicked you out"; Debug.Log("Kicked"); break;
+            case Msg.Kicked: { string why = k.S(); Net.Leave(); Net.status = why; Debug.Log("Kicked: " + why); break; }
             case Msg.Rules: BattleRules.Next = BattleRules.Parse(k.S()); BattleRules.Now = BattleRules.Parse(k.S()); Debug.Log($"Rules next [{BattleRules.Next.Code}] now [{BattleRules.Now.Code}]"); break;
             case Msg.Readies: G.ready = k.I(); G.readyOf = k.I(); break;
             case Msg.Notice: Net.status = k.S(); break;

@@ -19,7 +19,7 @@ public partial class UI {
     void Ask(string title, string detail, string yes, System.Action go) { back = Paused ? page : ""; Paused = true; page = "ask"; G.shopOpen = false; WheelOpen = false; ask = (title, detail, yes, go); }
     static int Friends => G.players.Values.Count(p => !p.bot && p.id != G.myId);
     void AskLeave() {
-        string d = Net.isHost ? Friends == 0 ? "The game closes when the host leaves." : $"You're the host, so this ends the game for {Friends} other{(Friends == 1 ? "" : "s")} too." : G.phase == Phase.Playing ? "You can join again, but you start over." : "You can join again any time.";
+        string d = Net.isHost ? Friends == 0 ? "The game closes when the host leaves." : $"You're the host, so this ends the game for {Friends} other{(Friends == 1 ? "" : "s")} too." : G.phase == Phase.Lobby ? "You can join again until the match starts." : "You can't rejoin until they're back in the lobby.";
         Ask("LEAVE THE GAME?", d, "LEAVE", Net.Leave); leaving = true;
     }
 
@@ -90,7 +90,7 @@ public partial class UI {
         for (int i = 0; i < rows; i++) {
             var p = all[from + i]; float y = r.y + 64 + i * 48; Fill(new Rect(r.x + 30, y, r.width - 60, 42), new Color(1, 1, 1, .07f)); Fill(new Rect(r.x + 30, y, 8, 42), G.TeamColors[T(p)]);
             Txt(new Rect(r.x + 50, y, 290, 42), p.name + (p.id == 0 ? "  (you)" : ""), 20, Color.white, TextAnchor.MiddleLeft);
-            if (p.id != 0 && Btn(new Rect(r.xMax - 126, y + 4, 88, 34), "KICK", Bad, 16)) { int id = p.id; Ask("KICK " + p.name.ToUpper() + "?", "They can join again if they want to.", "KICK", () => Net.ToServer(Msg.Kick, id)); }
+            if (p.id != 0 && Btn(new Rect(r.xMax - 126, y + 4, 88, 34), "KICK", Bad, 16)) { int id = p.id; Ask("KICK " + p.name.ToUpper() + "?", G.phase == Phase.Lobby ? "They can join again if they want to." : "They can join again once you're back in the lobby.", "KICK", () => Net.ToServer(Msg.Kick, id)); }
         }
         if (all.Count == 1) Txt(new Rect(r.x, r.y + 114, r.width, 30), "Nobody else is here yet", 17, Cream);
         Back(r);

@@ -40,7 +40,7 @@ public partial class UI {
     }
 
     // ================= TESTS =================
-    /// -autolobby -testsettings dir, with one joiner running -testsettingsjoin and another started when the log says "waiting for late joiner".
+    /// -autolobby -testsettings dir, with one joiner running -testsettingsjoin.
     public System.Collections.IEnumerator TestSettings(string dir) {
         WaitForSecondsRealtime S(float t) => new WaitForSecondsRealtime(t); void Pic(string n) => ScreenCapture.CaptureScreenshot(dir + "/" + n + ".png"); void Say(string n, bool ok) => Debug.Log($"TEST {(ok ? "pass" : "FAIL")}  {n}");
         int errs = errors; string users = PlayerPrefs.GetString("battle_rules", "(none)"); PlayerPrefs.DeleteKey(BattleRules.Key); Say("tests keep their own copy", BattleRules.Key != "battle_rules"); void Set(string code) => Net.ToServer(Msg.SetRules, code);
@@ -98,8 +98,8 @@ public partial class UI {
         Net.ToServer(Msg.End, false); Set("bots=0"); yield return S(1.2f); Say("the lobby says it'll be practice", WillBePractice); Pic("14_lobby_practice"); yield return S(.3f); yield return Go("bots=0", 0, 2); Say("practice starts and stays", G.phase == Phase.Playing && G.Practice && Beds() == 1 && G.nextEvent == ""); Pic("15_practice"); yield return S(.3f);
         G.matchStart -= 900; Game.I.TestKill(G.Me); yield return S(6); Say("no explosions, and you come back", G.Practice && G.teams[0].bed && G.Me.alive && G.phase == Phase.Playing); Net.ToServer(Msg.End, false); yield return S(.5f); Say("the host can end it", G.phase == Phase.Lobby); Net.ServerFrom(1, Msg.PickTeam, 2); yield return S(.3f);
 
-        // ---- somebody arrives in the middle
-        yield return Go("bots=0,gear=2,gravity=1,money=2", 0, 2); Say("red against green only", G.phase == Phase.Playing && G.TeamsIn == 2 && G.teams[2].playing && !G.teams[1].playing); Debug.Log("TEST waiting for late joiner"); { float w = 0; while (Friends < 2 && w < 60) { w += Time.unscaledDeltaTime; yield return null; } } yield return S(2); var late = G.players.Values.OrderBy(p => p.id).Last(); Say($"late joiner on team {late.team} with {Gear(late)}", Friends == 2 && G.teams[late.team].playing && late.alive && !late.eliminated && Gear(late).StartsWith("2,1,1,0,0,0,32,2") && G.TeamsIn == 2); yield return S(2);
+        // ---- two teams, and one leaves
+        yield return Go("bots=0,gear=2,gravity=1,money=2", 0, 2); Say("red against green only", G.phase == Phase.Playing && G.TeamsIn == 2 && G.teams[2].playing && !G.teams[1].playing);
         foreach (var p in In(2).ToList()) Net.Kick(p.id); yield return S(2.5f); Say($"rivals leave: winner {G.winner}, phase {G.phase}", G.phase == Phase.Over && G.winner == 0); Net.ToServer(Msg.Ready); yield return S(.5f); foreach (var p in G.players.Values.Where(p => p.id != 0).ToList()) Net.ToServer(Msg.Kick, p.id); yield return S(1.5f);
         Say("alone now", Friends == 0 && G.phase == Phase.Lobby); yield return Go("bots=0", 3, 2); Say("alone without bots: practice", G.Practice && G.phase == Phase.Playing); yield return Go("bots=1", 3, 2); Say("alone with teams of 1: one against one", !G.Practice && G.players.Count == 2 && G.phase == Phase.Playing); Wipeout(1); yield return S(.4f); Say("and it can be won", G.phase == Phase.Over && G.winner == 0);
 

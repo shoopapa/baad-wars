@@ -71,8 +71,8 @@ public partial class UI {
         if (found.Count == 0) Txt(new Rect(x + 20, y0 + 90, 360, 120), "Sniffing for sheep" + new string('.', 1 + (int)(Time.unscaledTime * 2) % 3) + "\nNobody yet. Host one!", 22, Cream);
         for (int i = 0; i < found.Count && i < 5; i++) {
             float y = y0 + 52 + i * 58; Box(new Rect(x + 16, y, 368, 52), new Color(.32f, .3f, .45f), 3);
-            Txt(new Rect(x + 28, y + 4, 240, 26), found[i].Value, 19, Color.white, TextAnchor.MiddleLeft); Txt(new Rect(x + 28, y + 27, 240, 20), found[i].Key, 14, Cream, TextAnchor.MiddleLeft);
-            if (Btn(new Rect(x + 280, y + 7, 94, 38), "JOIN", Go, 20)) { SaveName(); Net.Join(found[i].Key, playerName); }
+            bool busy = Net.busy.Contains(found[i].Key); Txt(new Rect(x + 28, y + 4, 240, 26), found[i].Value, 19, Color.white, TextAnchor.MiddleLeft); Txt(new Rect(x + 28, y + 27, 240, 20), found[i].Key + (busy ? "   IN A MATCH" : ""), 14, busy ? Color.yellow : Cream, TextAnchor.MiddleLeft);
+            if (Btn(new Rect(x + 280, y + 7, 94, 38), "JOIN", Go, 20, !busy)) { SaveName(); Net.Join(found[i].Key, playerName); }
         }
         Txt(new Rect(0, 540, W, 40), Net.status, 22, Color.yellow);
     }

@@ -1,4 +1,5 @@
-// The second game mode. NOT BUILT YET: this is the socket it plugs into. The menu, hosting, friends joining, the lobby and leaving all work already.
+// The second game mode. NOT BUILT YET: this is the socket it plugs into. The menu, hosting and leaving all work already.
+// Levels are for one player so far: people can only join from the lobby, and Play below skips it. For friends, stop in the lobby first.
 // To build it: write a class per level, add it to Levels, and the campaign page fills itself in. Until then the menu says "coming soon".
 using System.Collections.Generic;
 using UnityEngine;
