@@ -68,9 +68,10 @@ PAGES="$WORK/pages"; SITE="https://${REPO%%/*}.github.io/${REPO##*/}"; WHO=$(git
 WAS=$(git -C "$PAGES" rev-parse HEAD); mkdir "$WORK/site"; mkdir "$WORK/site/v"; touch "$WORK/site/.nojekyll"
 for old in "$PAGES"/v/*(N/On[1,2]); do cp -R "$old" "$WORK/site/v/"; done # the two before, for hosts who haven't updated yet
 cp -R "$WORK/web/$VERSION" "$WORK/site/v/"; cp "$WORK/web/$VERSION/page.html" "$WORK/site/index.html"
-export GIT_WORK_TREE="$WORK/site" GIT_DIR="$PAGES/.git"; git checkout -q --orphan site; git add -A; git -c user.name="${REPO%%/*}" -c user.email="$WHO" commit -q -m "Browser version $VERSION"
-git -c credential.https://github.com.helper= -c 'credential.https://github.com.helper=!gh auth git-credential' push -q --force-with-lease=gh-pages:$WAS origin site:gh-pages || stop "couldn't publish the browser version"
-unset GIT_WORK_TREE GIT_DIR; echo "Waiting for the browser version to be online..."
+mv "$PAGES/.git" "$WORK/site/.git"
+( cd "$WORK/site"; git checkout -q --orphan site; git add -A; git -c user.name="${REPO%%/*}" -c user.email="$WHO" commit -q -m "Browser version $VERSION"
+  git -c credential.https://github.com.helper= -c 'credential.https://github.com.helper=!gh auth git-credential' push -q --force-with-lease=gh-pages:$WAS origin site:gh-pages ) || stop "couldn't publish the browser version"
+echo "Waiting for the browser version to be online..."
 for i in {1..60}; do curl -sfo /dev/null "$SITE/v/$VERSION/page.html" && break; sleep 10; done; curl -sfo /dev/null "$SITE/v/$VERSION/page.html" || stop "$SITE doesn't show the new version"
 
 N=$(gh release list -R "$REPO" -L 200 --json tagName --jq '[.[].tagName | select(test("^beta-[0-9]+$")) | ltrimstr("beta-") | tonumber] | (max // 0) + 1')
