@@ -42,7 +42,6 @@ public static class Fx {
         f.line = true; f.life = f.fade = i == Item.Sniper ? .18f : .06f; f.col = new Color(1, .95f, .6f, .9f); f.mat = G.FadeMat(f.col);
         l.sharedMaterial = f.mat; l.useWorldSpace = true; l.positionCount = 2; l.SetPosition(0, from); l.SetPosition(1, to); l.startWidth = .02f; l.endWidth = i == Item.Sniper ? .09f : .05f;
         l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        if (!repeat) Blob(from, .06f, i == Item.Shotgun || i == Item.Sniper ? .4f : .22f, .03f, .06f, .04f, Flash);
         Puff(to, Smoke, 2);
     }
 
@@ -77,22 +76,6 @@ public static class Fx {
             var o = Blob(pos + Vector3.up * .4f, .3f, 4.2f + (k * 5 % 4) * .3f, .9f, 15.5f, 1.5f, new Color(g, g, g + .02f, .93f)); o.name = "Smoke";
             o.AddComponent<FxSlide>().to = pos + new Vector3(Mathf.Cos(a) * r, .6f + h * 2.8f, Mathf.Sin(a) * r);
         }
-    }
-
-    public static void Ragdoll(Vector3 pos, float yaw, int team, Vector3 vel, bool low = false) { // low: they were crouching, maybe under a roof
-        var c = G.TeamColors[Mathf.Clamp(team, 0, 3)]; var d = Color.Lerp(c, Color.black, .35f); var rot = Quaternion.Euler(0, yaw, 0);
-        GameObject Part(PrimitiveType t, Vector3 off, Vector3 size, Color col, float mass) {
-            if (low) off.y *= .55f; var o = G.Prim(t, null, pos + rot * off, size, col); o.name = "Ragdoll"; o.layer = 2; o.transform.rotation = low ? rot * Quaternion.Euler(80, 0, 0) : rot; // layer 2: never blocks shots
-            var rb = o.AddComponent<Rigidbody>(); rb.mass = mass; rb.linearVelocity = vel + Random.insideUnitSphere * 2.5f + Vector3.up * 2; rb.angularVelocity = Random.insideUnitSphere * 14; Object.Destroy(o, 6); return o;
-        }
-        var body = Part(PrimitiveType.Capsule, new Vector3(0, 1, 0), new Vector3(.7f, .75f, .65f), c, 3);
-        // eyes live on an unscaled holder so they stay round
-        var e = new GameObject("Eyes").transform; e.SetParent(body.transform, false); e.localScale = new Vector3(1 / .7f, 1 / .75f, 1 / .65f); Models.Eyes(e, new Vector3(0, .42f, .26f), .16f, .36f, .25f, .2f);
-        for (int s = -1; s <= 1; s += 2) {
-            Part(PrimitiveType.Capsule, new Vector3(.5f * s, 1, 0), new Vector3(.15f, .27f, .15f), c, .4f);
-            Part(PrimitiveType.Capsule, new Vector3(.18f * s, .2f, 0), new Vector3(.18f, .2f, .18f), d, .5f);
-        }
-        Puff(pos + Vector3.up, Color.white, 10); // stuffing
     }
 }
 public class FxSlide : MonoBehaviour { public Vector3 to; void Update() { transform.position = Vector3.Lerp(transform.position, to, 1 - Mathf.Exp(-4 * Time.deltaTime)); } }

@@ -101,7 +101,7 @@ public static class Maps {
     static readonly Color Slate = new Color(.2f, .19f, .26f), Slate2 = new Color(.31f, .3f, .39f);
     /// Where money comes out of the ground: always dark, so whatever lies on it stands out.
     static void Mine(Vector3 p, float r, bool diamond) {
-        G.Prim(PrimitiveType.Cylinder, root, p, new Vector3(r * 2, .03f, r * 2), Slate, false); G.Prim(PrimitiveType.Cylinder, root, p, new Vector3(r * 1.6f, .05f, r * 1.6f), Slate2, false); Models.Ore(root, p, r * 1.02f, diamond);
+        G.Prim(PrimitiveType.Cylinder, root, p, new Vector3(r * 2, .03f, r * 2), Slate, false); G.Prim(PrimitiveType.Cylinder, root, p, new Vector3(r * 1.6f, .05f, r * 1.6f), Slate2, false); Models.Ore(root, p, r * 1.02f, diamond); if (diamond) Models.Beacon(root, p);
     }
 
     // ---------- platforms ----------

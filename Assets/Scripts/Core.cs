@@ -198,7 +198,8 @@ PlayerCtl.cs (class PlayerCtl : MonoBehaviour)  static PlayerCtl I; Rigidbody rb
    bool nearShop ; float hitmarkerUntil ; bool hitmarkerHead ; int grenade-type items are selected like weapons
 Models.cs  class Avatar3D : MonoBehaviour { int id; static Avatar3D Create(PlayerInfo p); void SetTarget(Vector3 pos,float yaw,float pitch); void SetHeld(Item i); void Refresh(PlayerInfo p) }  head collider GameObject is named "Head"; colliders on body; kinematic rigidbody
    static class Models { GameObject Weapon(Item i, Transform parent, int tier = 1); GameObject Sheep(Transform parent); GameObject Bed(int team, Transform parent); GameObject Shopkeeper(int team, Transform parent); GameObject ResPickup(Res r, Transform parent); GameObject Block(int team, Transform parent) } all origins at ground/base centre; Weapon origin at grip, barrel along +Z
-Fx.cs      static class Fx { void Shot(Item i,Vector3 from,Vector3 to); void Explosion(Item i,Vector3 pos); void SmokeCloud(Vector3 pos); void Puff(Vector3 pos,Color c,int n); void Ragdoll(Vector3 pos,float yaw,int team,Vector3 vel) }
+Fx.cs      static class Fx { void Shot(Item i,Vector3 from,Vector3 to); void Explosion(Item i,Vector3 pos); void SmokeCloud(Vector3 pos); void Puff(Vector3 pos,Color c,int n); }
+Ragdoll.cs static void Ragdoll.Drop(Doll d,Vector3 vel): a sheep's own body, falling over
            static class Sfx { void Play(string name, Vector3 pos, float vol=1, float pitch=1); void Play2D(string name,float vol=1,float pitch=1) } names: pistol smg shotgun rifle sniper bat boom smoke pearl baa pickup buy hurt hit headshot bedbreak place jump reload click grapple win lose
 Projectile.cs class Projectile : MonoBehaviour { static void Spawn(Item i, Vector3 pos, Vector3 vel, int ownerId) }
 Bots.cs    class Bots : MonoBehaviour (host only) { static void Begin(); static void End(); }  bots are PlayerInfo with bot=true already in G.players; writes p.pos/yaw/pitch/held directly

@@ -117,6 +117,7 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 | `MatchRules.cs`, `MatchRulesUI.cs` | match settings: every option, the shortcuts and what they do; the settings page and its tests. Respawn time lives here |
 | `Bots.cs` | bots: each team's first one guards the bed; `Skills` has the numbers for each bot skill |
 | `Maps.cs`, `Models.cs`, `Fx.cs` | islands, 3D models, effects |
+| `Guns.cs`, `Ragdoll.cs` | what the guns look like and how their parts move (times match the sounds in `AudioSynth.cs`); bodies falling over |
 | `Audio.cs`, `AudioMix.cs`, `AudioSynth.cs` | playing sounds (`Sfx.Play("name", place)`), every sound's level and the mixer, the recipes that make the sounds and dance tunes |
 | `Skins.cs`, `Bodies.cs`, `WardrobeUI.cs` | clothes and hair, body shapes, the dress-up screen (add new items at the end of a list) |
 | `Emotes.cs`, `EmoteUI.cs` | emotes and their wheels |
@@ -127,6 +128,7 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 | `CrouchTest.cs` | `-testcrouch dir` and `-testcrouchnet dir`: tunnels, blocks overhead, poses and hits, with real copies of the game |
 | `Batch.cs`, `UICache.cs` | the two things that keep it fast, see below |
 | `PerfTest.cs` | `-testperf dir` measures every screen and map, `-testpix dir` takes the same pictures every time, `-testnet file seconds` logs how smoothly others move |
+| `GunTest.cs` | `-autohost N -testguns dir` photographs every gun, shot and reload, bodies falling over and the numbers at the generators |
 | `KeysTest.cs` | `-autohost 0 -testkeys dir` checks the keys and jumping with the wheel, `-keylog` writes down what the real ones do |
 
 **Testing match settings:** add these when starting the game. Tests keep their own saved settings, away from yours.

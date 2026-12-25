@@ -10,7 +10,7 @@ public partial class UI {
     static bool CanEmote => G.Me != null && !Paused && ((G.phase == Phase.Lobby) || Party || (G.phase == Phase.Playing && G.Me.alive && !G.shopOpen));
     void OpenWheel(bool click) { WheelOpen = true; wheelClick = click; drag = Vector2.zero; pick = -1; }
     void EmoteUpdate() {
-        bool lobby = ((G.phase == Phase.Lobby || G.phase == Phase.Menu) && !dressing) || Party; if (!yard) yard = Barnyard.Create(transform); yard.Show(lobby); Emotes.Tick();
+        bool lobby = G.phase == Phase.Lobby || G.phase == Phase.Menu || Party; if (!yard) yard = Barnyard.Create(transform); yard.Show(lobby); yard.Empty = dressing; Emotes.Tick();
         if (WheelOpen && (!CanEmote || dressing)) WheelOpen = false;
         if (!WheelOpen) { if (CanEmote && !dressing && Keys.Down(Act.Emotes)) OpenWheel(false); else return; }
         // pictures: you, in your outfit, mid-move. One a frame

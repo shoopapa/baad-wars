@@ -311,7 +311,10 @@ public class Dress {
         r.gameObject.AddComponent<MeshBin>().meshes = made;
     }
 }
-public class MeshBin : MonoBehaviour { public List<Mesh> meshes; void OnDestroy() { if (meshes != null) foreach (var m in meshes) Destroy(m); } }
+public class MeshBin : MonoBehaviour { // the meshes that go when this goes, unless a body on the floor still wears them: then they go with the last one
+    public List<Mesh> meshes; int users; bool gone; public void Hold() => users++; public void LetGo() { if (--users <= 0 && gone) Clear(); }
+    void OnDestroy() { gone = true; if (users <= 0) Clear(); } void Clear() { if (meshes != null) foreach (var m in meshes) Destroy(m); meshes = null; }
+}
 
 /// A sheep person: body, limbs, googly eyes, outfit. Used by players in the world and by the wardrobe.
 public class Doll {

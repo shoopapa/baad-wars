@@ -12,8 +12,10 @@ public class Barnyard : MonoBehaviour {
     public static Barnyard Create(Transform parent) { var o = new GameObject("Barnyard"); o.transform.SetParent(parent, false); o.transform.SetPositionAndRotation(new Vector3(0, -400, 0), Quaternion.Euler(0, 168, 0)); return o.AddComponent<Barnyard>(); }
     public void Show(bool on) {
         if (gameObject.activeSelf == on && set) return; gameObject.SetActive(on);
-        if (on) { if (!set) Build(); shownAt = Time.time; } else { foreach (var a in cast.Values) Remove(a); cast.Clear(); }
+        if (on) { if (!set) Build(); shownAt = castAt = Time.time; } else { foreach (var a in cast.Values) Remove(a); cast.Clear(); }
     }
+    /// While you dress up there's nobody on stage: the outfit screen has its own sheep, and the yard is only its background.
+    public bool Empty { set { if (value == empty) return; empty = value; castAt = Time.time; if (empty) { foreach (var a in cast.Values) Remove(a); cast.Clear(); } } } bool empty; float castAt; Transform sign;
     static void Remove(Actor a) { a.em.End(); a.root.gameObject.SetActive(false); Destroy(a.root.gameObject); }
 
     // ---------- the set ----------
@@ -68,7 +70,7 @@ public class Barnyard : MonoBehaviour {
     }
     static readonly int[] WinDance = { 0, 4, 12, 2, 3 }, SadMove = { 9, 11, 9, 10 };
     void Sign(string s, Vector3 p, float size) {
-        if (!font) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); Box(p, V(5.2f, .95f, .12f), Wood, V(0, 0, 2)); var t = Models.Root("Sign", set).AddComponent<TextMesh>(); t.transform.localPosition = p + V(0, 0, .09f); t.transform.localEulerAngles = V(0, 180, -2);
+        if (!font) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); sign = Models.Root("Sign", set).transform; sign.gameObject.AddComponent<Own>(); sign.localPosition = p; G.Prim(PrimitiveType.Cube, sign, Vector3.zero, V(5.2f, .95f, .12f), Wood, false, V(0, 0, 2)); var t = Models.Root("Text", sign).AddComponent<TextMesh>(); t.transform.localPosition = V(0, 0, .09f); t.transform.localEulerAngles = V(0, 180, -2);
         t.font = font; t.GetComponent<MeshRenderer>().sharedMaterial = font.material; t.text = s; t.fontSize = 60; t.fontStyle = FontStyle.Bold; t.characterSize = size * .62f; t.anchor = TextAnchor.MiddleCenter; t.color = White;
     }
 
@@ -76,9 +78,9 @@ public class Barnyard : MonoBehaviour {
     /// You are front and centre, the others fan out either side, a second row behind.
     static Vector3 Spot(int i) { if (i == 0) return V(0, STAGE, 1.7f); int k = i - 1, row = k / 6, n = k % 6, side = n % 2 == 0 ? -1 : 1; float x = side * (n / 2 + 1) * 1.75f + (row % 2 == 1 ? side * -.85f : 0); return V(x, STAGE, 1.35f - n / 2 * .45f - row * 1.7f); }
     void Update() {
-        party = UI.Party; bool menu = G.phase == Phase.Menu; if (G.phase != Phase.Lobby && !party && !menu) return; if (podium.gameObject.activeSelf != party) podium.gameObject.SetActive(party); float t = Time.time, dt = Time.deltaTime; blades.localEulerAngles = V(0, 0, t * 40);
+        party = UI.Party; bool menu = G.phase == Phase.Menu; if (G.phase != Phase.Lobby && !party && !menu) return; if (podium.gameObject.activeSelf != party) podium.gameObject.SetActive(party); if (sign.gameObject.activeSelf == (menu || empty)) sign.gameObject.SetActive(!menu && !empty); /* those screens have a title of their own */ float t = Time.time, dt = Time.deltaTime; blades.localEulerAngles = V(0, 0, t * 40);
         for (int i = 0; i < grazers.Count; i++) { var g = grazers[i]; float h = Mathf.Repeat(t * .5f + i * .37f, 1); var p = g.localPosition; p.y = h < .18f ? Mathf.Sin(h / .18f * Mathf.PI) * .35f : 0; g.localPosition = p; if (h < .18f) g.Rotate(0, dt * (i % 2 == 0 ? 120 : -120), 0); }
-        if (!menu && G.Me != null && cast.TryGetValue(MENU, out var self)) { cast.Remove(MENU); if (cast.ContainsKey(G.myId)) Remove(self); else cast[G.myId] = self; } // the sheep from the menu is you
+        if (empty) return; if (!menu && G.Me != null && cast.TryGetValue(MENU, out var self)) { cast.Remove(MENU); if (cast.ContainsKey(G.myId)) Remove(self); else cast[G.myId] = self; } // the sheep from the menu is you
         foreach (var id in cast.Keys.Where(k => !G.players.ContainsKey(k) && !(menu && k == MENU)).ToList()) { Fx.Puff(cast[id].root.position + Vector3.up, Color.white, 12); Remove(cast[id]); cast.Remove(id); }
         var order = G.players.Values.Where(p => !p.bot).OrderBy(p => p.id == G.myId ? -1 : p.id).ToList(); spread = Mathf.Lerp(spread, 6.3f + Mathf.Max(0, Mathf.Min(order.Count, 7) - 3) * .95f, 1 - Mathf.Exp(-2 * dt));
         if (menu) { me.skin = UI.MySkin; float idle = Mathf.Repeat(t - shownAt, 9); int n = Mathf.FloorToInt((t - shownAt) / 9); me.emote = idle > 5.5f ? Idle[n % Idle.Length] : -1; me.emoteAt = t - idle + 5.5f; order.Clear(); order.Add(me); }
@@ -89,7 +91,7 @@ public class Barnyard : MonoBehaviour {
                 if (a.key != null) { a.hop = t; Fx.Puff(a.root.position + Vector3.up, G.TeamColors[Mathf.Clamp(p.team, 0, 3)], 14); a.em.End(); a.doll.vis.gameObject.SetActive(false); Destroy(a.doll.vis.gameObject); }
                 a.key = key; var vis = Models.Root("Vis", a.root).transform; a.doll = Doll.Make(vis, G.TeamColors[Mathf.Clamp(p.team, 0, 3)], p.id, p.skin); a.em = new Emoter(a.doll);
             }
-            var want = !party ? Spot(i) : i < stars ? PodiumSpot(i, stars) : LoserSpot(i - stars); if (!a.placed) { a.placed = true; a.pos = i == 0 || t < shownAt + 1 ? want : V(want.x < 0 ? -11 : 11, STAGE, want.z); } // people who join later walk on
+            var want = !party ? Spot(i) : i < stars ? PodiumSpot(i, stars) : LoserSpot(i - stars); if (!a.placed) { a.placed = true; a.pos = i == 0 || t < castAt + 1 ? want : V(want.x < 0 ? -11 : 11, STAGE, want.z); } // people who join later walk on
             var step = want - a.pos; float d = step.magnitude; bool walk = d > .03f; a.pos = Vector3.MoveTowards(a.pos, want, dt * Mathf.Max(3.4f, d * 1.6f));
             float face = walk && d > .3f ? Mathf.Atan2(step.x, step.z) * Mathf.Rad2Deg : -a.pos.x * (party && i >= stars ? 9 : 3); a.yaw = Mathf.LerpAngle(a.yaw, face, 1 - Mathf.Exp(-9 * dt));
             float hop = Mathf.Clamp01((t - a.hop) / .5f), lift = Mathf.Sin(hop * Mathf.PI) * .45f, go = G.startAt > 0 ? 1 : 0; if (go > 0) lift = Mathf.Abs(Mathf.Sin(t * 7 + a.seed)) * .28f; // it's starting!

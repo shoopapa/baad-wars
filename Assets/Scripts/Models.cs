@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public static class Models {
+public static partial class Models { // the guns are in Guns.cs
     static Mesh ballMesh;
     static readonly Color White = new Color(.97f, .96f, .92f), Black = new Color(.08f, .07f, .09f), Grey = new Color(.45f, .47f, .52f),
         Dark = new Color(.2f, .2f, .24f), Wood = new Color(.6f, .38f, .2f), Skin = new Color(.27f, .23f, .25f), Pink = new Color(1f, .5f, .6f),
@@ -81,7 +81,7 @@ public static class Models {
     }
 
     public static GameObject Weapon(Item item, Transform parent, int tier = 1) {
-        var g = Root("W_" + item, parent); var t = g.transform; string kit = "W_" + item + (item == Item.Bat || item == Item.Wool ? tier : 1); if (Batch.Have(kit, t)) return g;
+        var g = Root("W_" + item, parent); if (G.Gun(item) != null) return Gun(item, g, "W_" + item); var t = g.transform; string kit = "W_" + item + (item == Item.Bat || item == Item.Wool ? tier : 1); if (Batch.Have(kit, t)) return g;
         switch (item) {
             case Item.Bat: { // baseball bats, cocked up so you can see them. Tier 1 wood, 2 nails, 3 metal, 4 gold
                 var b = Root("Bat", t).transform; b.localEulerAngles = V(-52, -14, 0);
@@ -95,28 +95,6 @@ public static class Models {
                 if (tier == 2) for (int n = 0; n < 11; n++) { float a = n * 137.5f; var nail = Lathe(b, Grey, V2(0, .009f), V2(.075f, .009f), V2(.076f, .02f), V2(.088f, .02f)).transform; nail.localPosition = Quaternion.Euler(0, 0, a) * V(.05f, 0, 0) + V(0, 0, .56f + n * .047f); nail.localRotation = Quaternion.LookRotation(Quaternion.Euler(0, 0, a) * Vector3.right + V(0, 0, (n % 3 - 1) * .3f)); }
                 if (tier >= 4) { var face = Root("Face", b).transform; face.SetLocalPositionAndRotation(V(0, .07f, .93f), Quaternion.Euler(-90, 0, 0)); Eyes(face, Vector3.zero, .05f, .085f, .065f); foreach (int k in new[] { -1, 1 }) Lathe(b, White, V2(0, .03f), V2(.1f, .018f), V2(.15f, .004f)).transform.SetLocalPositionAndRotation(V(k * .07f, 0, 1f), Quaternion.Euler(0, k * 65, 0)); }
                 break; }
-            case Item.Pistol:
-                Cube(t, V(0, -.03f, 0), V(.07f, .16f, .08f), Banana, V(18, 0, 0));
-                Tube(t, V(0, .06f, .1f), .085f, .2f, Banana).transform.localEulerAngles = V(80, 0, 0);
-                Tube(t, V(0, .1f, .26f), .075f, .18f, Banana).transform.localEulerAngles = V(65, 0, 0);
-                Ball(t, V(0, .15f, .35f), Vector3.one * .06f, Wood); Ball(t, V(.05f, .08f, .12f), Vector3.one * .05f, Wood); break;
-            case Item.Smg:
-                Cube(t, V(0, .06f, .12f), V(.11f, .14f, .4f), Pink); Cube(t, V(0, -.06f, 0), V(.07f, .16f, .08f), Dark, V(15, 0, 0));
-                Cube(t, V(0, -.13f, .2f), V(.06f, .32f, .08f), Teal, V(-14, 0, 6)); Tube(t, V(0, .07f, .4f), .05f, .2f, Dark);
-                Ball(t, V(0, .15f, .02f), Vector3.one * .08f, Banana); break;
-            case Item.Shotgun:
-                Tube(t, V(-.05f, .07f, .42f), .09f, .6f, Dark); Tube(t, V(.05f, .08f, .4f), .1f, .56f, Grey);
-                Cube(t, V(0, .02f, .3f), V(.15f, .09f, .22f), Wood, V(0, 0, 7)); Cube(t, V(0, -.03f, -.1f), V(.09f, .15f, .36f), Wood, V(-14, 0, 0));
-                Ball(t, V(-.05f, .07f, .73f), V(.15f, .15f, .06f), Orange); Ball(t, V(.05f, .08f, .7f), V(.15f, .15f, .06f), Orange); break;
-            case Item.Rifle:
-                Cube(t, V(0, .05f, .16f), V(.1f, .15f, .5f), new Color(.35f, .55f, .3f)); Cube(t, V(0, -.07f, 0), V(.07f, .18f, .08f), Dark, V(18, 0, 0));
-                Tube(t, V(0, .07f, .6f), .05f, .42f, Dark); Ball(t, V(0, -.12f, .22f), V(.1f, .3f, .14f), Banana, false, V(-25, 0, 0));
-                Cube(t, V(0, .02f, -.2f), V(.08f, .17f, .26f), Wood, V(6, 0, 0)); Cube(t, V(0, .16f, .34f), V(.02f, .09f, .03f), Orange); break;
-            case Item.Sniper:
-                Cube(t, V(0, .04f, .1f), V(.1f, .13f, .5f), new Color(.45f, .3f, .7f)); Cube(t, V(0, -.07f, 0), V(.07f, .17f, .08f), Dark, V(18, 0, 0));
-                Cube(t, V(0, 0, -.25f), V(.08f, .2f, .3f), Wood); Tube(t, V(0, .06f, 1.15f), .045f, 1.7f, Dark);
-                Ball(t, V(0, .06f, 2f), Vector3.one * .11f, Orange); Tube(t, V(0, .19f, .12f), .13f, .34f, Dark); Ball(t, V(0, .19f, .3f), V(.13f, .13f, .05f), Teal);
-                Cube(t, V(0, .15f, 1.3f), V(.015f, .14f, .16f), Pink); break; // tiny flag, for morale
             case Item.Wool:
                 Cube(t, V(0, .05f, .12f), Vector3.one * .24f, White, V(8, 20, 5));
                 for (int i = 0; i < 6; i++) Ball(t, V(0, .05f, .12f) + new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back }[i] * .11f, Vector3.one * .19f, White);
@@ -197,7 +175,7 @@ public static class Models {
         Cube(t, V(0, .45f, .5f), V(2f, .9f, .5f), Wood, default, true); Cube(t, V(0, .95f, .5f), V(2.2f, .1f, .7f), Color.Lerp(Wood, Color.white, .3f), V(0, 0, 2), true);
         for (int i = 0; i < 2; i++) Tube(t, V(i == 0 ? 1f : -1f, 1.3f, .72f), .09f, 2.6f, Wood, false, true);
         for (int i = 0; i < 6; i++) Cube(t, V(-.95f + i * .38f, 2.62f, .6f), V(.38f, .07f, .9f), i % 2 == 0 ? c : White, V(18, 0, 2));
-        ShopSign(t); Weapon(Item.Pistol, t).transform.localPosition = V(.6f, 1.06f, .5f); Weapon(Item.Wool, t).transform.localPosition = V(-.65f, 1.1f, .4f);
+        ShopSign(t); Weapon(Item.Pistol, t).transform.SetLocalPositionAndRotation(V(.6f, 1.18f, .52f), Quaternion.Euler(0, 78, 0)); Cube(t, V(.7f, 1.06f, .54f), V(.1f, .15f, .08f), Wood); Weapon(Item.Wool, t).transform.localPosition = V(-.65f, 1.1f, .4f);
         return g;
     }
 
@@ -250,6 +228,8 @@ public static class Models {
         var g = Root("Res_" + r, parent); var s = Root("Spin", g.transform); s.transform.localPosition = V(0, .3f, 0); s.AddComponent<ResSpin>();
         if (!Batch.Have("Res_" + r, s.transform)) { Money(r, s.transform).transform.localEulerAngles = r == Res.Iron ? V(0, 0, 14) : V(12, 0, 0); Batch.Kit("Res_" + r, s.transform); } return g;
     }
+    /// The big diamond that hangs over a diamond spot, so you can see from another island what's there. Way over everybody's head, nothing to bump into.
+    public static void Beacon(Transform parent, Vector3 at) { var g = Root("Beacon", parent); g.AddComponent<Own>(); g.transform.position = at + Vector3.up * 8; g.transform.localScale = Vector3.one * 4; if (!Batch.Have("Beacon", g.transform)) { Money(Res.Diamond, g.transform); Batch.Kit("Beacon", g.transform); } foreach (var r in g.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; g.AddComponent<Beacon>(); }
     /// Where the nth thing in a pile sits: five round the bottom, three on those, one on top.
     public static Vector3 PileSpot(int j) { if (j >= 8) return V(0, .8f, 0); bool low = j < 5; float a = low ? j * 72 : j * 120 + 36, r = low ? .42f : .22f; a *= Mathf.Deg2Rad; return V(Mathf.Cos(a) * r, low ? .05f : .43f, Mathf.Sin(a) * r); }
     /// Rocks round a generator that show what comes out of it: crystals, or iron and gold. Looks only, nothing to bump into.
@@ -290,12 +270,18 @@ public class ResSpin : MonoBehaviour {
     void Update() { transform.localEulerAngles = new Vector3(0, Time.time * 140 + o * 60, 0); transform.localPosition = new Vector3(0, .3f + Mathf.Sin(Time.time * 3 + o) * .07f, 0); }
 }
 
+public class Pile : MonoBehaviour { public Res res; public int n; public string text; public void Set(Res r, int k) { res = r; if (n == k && text != null) return; n = k; text = k.ToString(); } } // money waiting at a generator: the real amount, however many are drawn
+public class Beacon : MonoBehaviour { // all of them turn together, slowly
+    float y; void Awake() { y = transform.position.y; }
+    void Update() { float t = Time.time; transform.localEulerAngles = new Vector3(0, t * 28, 0); var p = transform.position; p.y = y + Mathf.Sin(t * .9f) * .3f; transform.position = p; }
+}
+
 public class Avatar3D : MonoBehaviour {
     public int id;
     int team = -1, heldTier; string shown, skin; Item held; bool hasHeld;
     Vector3 target, last, jig, jigV; float tyaw, tpitch, yaw, pitch, speed, phase;
     Transform vis, wob, head, hand, legL, legR, armL, armR, label; Transform[] pupils; Vector3[] rest; Emoter emoter; Doll doll; CapsuleCollider cap; float duck; Bounds headBox, bodyBox; bool measured; // duck: 0 standing, 1 crouched
-    GameObject weapon, bubble; Material bubbleMat; LineRenderer rope; float nextSee; bool seen;
+    GameObject weapon, bubble; GunRig rig; Material bubbleMat; LineRenderer rope; float nextSee; bool seen;
 
     public static Avatar3D Create(PlayerInfo p) {
         var o = new GameObject("Avatar_" + p.id); o.transform.position = p.pos;
@@ -314,8 +300,12 @@ public class Avatar3D : MonoBehaviour {
     public void SetHeld(Item i) {
         int tier = G.players.TryGetValue(id, out var p) ? G.LookTier(p, i) : 1;
         if (hasHeld && held == i && heldTier == tier && weapon) return;
-        held = i; heldTier = tier; hasHeld = true; if (weapon) Destroy(weapon); if (hand) weapon = Models.Weapon(i, hand, tier);
+        held = i; heldTier = tier; hasHeld = true; if (weapon) Destroy(weapon); if (hand) { weapon = Models.Weapon(i, hand, tier); rig = weapon.GetComponent<GunRig>(); if (rig) weapon.transform.localScale *= 1.3f; } // a bit big, like everything else about them, so you can tell from a distance what they've got
     }
+    /// They fired: flash, slide, pump, empty case. Returns where the shot should seem to come from.
+    public Vector3 Shot(Item i, Vector3 from) { if (!rig || rig.item != i || !vis || !vis.gameObject.activeSelf || !hand.gameObject.activeSelf) return from; rig.Fire(1.5f); return rig.Muzzle; }
+    /// Their own body falls over where it stood.
+    public void Fall(Vector3 vel) => Ragdoll.Drop(doll, vel);
     public void Refresh(PlayerInfo p) {
         if (p.team != team || p.name != shown || p.skin != skin || !vis) Build(p);
         SetHeld(p.held); if (vis.gameObject.activeSelf != p.alive) { vis.gameObject.SetActive(p.alive); if (p.alive) { transform.position = last = target = p.pos; p.net.Clear(); Crouch(duck = 0, 0, 0); } }
@@ -357,7 +347,7 @@ public class Avatar3D : MonoBehaviour {
         for (int i = 0; i < 2; i++) pupils[i].localPosition = rest[i] + new Vector3(jig.x, jig.y - .02f, 0) * (i == 0 ? 1 : .7f);
         if (bubble.activeSelf != p.Invuln) bubble.SetActive(p.Invuln);
         if (p.Invuln) { bubbleMat.color = new Color(.6f, .95f, 1, .22f + .1f * Mathf.Sin(Time.time * 14)); bubble.transform.localEulerAngles = new Vector3(0, Time.time * 90, Time.time * 50); bubble.transform.localScale = Vector3.one * ((2.4f + .08f * Mathf.Sin(Time.time * 9)) * (1 - .4f * duck)); }
-        if (p.grappling) { rope.SetPosition(0, hand.position); rope.SetPosition(1, p.hook); }
+        if (rig) rig.Tick(-1, false, vel); if (p.grappling) { rope.SetPosition(0, hand.position); rope.SetPosition(1, p.hook); }
         bool act = emoter.Tick(p.emote, p.emoteAt); if (hand.gameObject.activeSelf == act) hand.gameObject.SetActive(!act);
         var cam = Camera.main; if (!cam) return;
         if (Time.time > nextSee) { // enemies' names do not show through walls

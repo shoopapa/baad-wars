@@ -109,16 +109,6 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
         GUI.enabled = true; if (Paused) DrawPause(); if (rec) Present();
     }
 
-    // ---------- the wardrobe's wallpaper; the menu itself is in MainMenuUI.cs ----------
-    void Backdrop() {
-        Fill(new Rect(0, 0, W, H), new Color(.36f, .7f, .95f)); Fill(new Rect(0, H * .72f, W, H), new Color(.42f, .78f, .35f));
-        for (int i = 0; i < 7; i++) { // drifting box sheep
-            float x = Mathf.Repeat(i * 260 + Time.unscaledTime * (20 + i * 6), W + 160) - 120, y = H * .74f + (i % 3) * 55 - Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4 + i)) * 14;
-            Fill(new Rect(x + 12, y + 40, 8, 18), Dark); Fill(new Rect(x + 50, y + 40, 8, 18), Dark);
-            Box(new Rect(x, y, 70, 44), Color.white); Box(new Rect(x + 58, y - 6, 28, 28), Dark); Fill(new Rect(x + 74, y + 2, 6, 6), Color.white);
-        }
-    }
-
     // ---------- HUD ----------
     void Hud() {
         var me = G.Me; var pc = PlayerCtl.I; float cx = W / 2, cy = H / 2;
@@ -136,7 +126,7 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
             else { Title(270, "YOU GOT BAA'D", 84, Bad); Txt(new Rect(0, 365, W, 50), "Respawning in " + Mathf.Max(0, me.respawnAt - Time.time).ToString("0.0"), 34, Color.white); }
         }
         if (G.shopOpen) return;
-        BedBars(pc); TopStrip();
+        BedBars(pc); Waiting(pc); TopStrip();
         for (int n = 0, i = G.feed.Count - 1; i >= 0 && n < 4; i--, n++) Txt(new Rect(16, 60 + n * 24, W - 32, 24), G.feed[i], FeedSize(G.feed[i]), Color.white, TextAnchor.MiddleRight, true);
         if (Time.time < G.bannerUntil && !string.IsNullOrEmpty(G.banner)) {
             Tilt(new Vector2(cx, 190), Mathf.Sin(Time.time * 5) * 2, 1 + Mathf.Abs(Mathf.Sin(Time.time * 6)) * .05f);
@@ -158,6 +148,18 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
             var x = G.teams[t]; if (!x.bed || x.bedHp >= 100) continue; var at = G.map.bed[t] + Vector3.up * 2.1f; float d = (at - cam.transform.position).magnitude; if (d > 32) continue; var s = cam.WorldToScreenPoint(at); if (s.z < .5f) continue;
             float w = Mathf.Lerp(150, 80, d / 32), h = Mathf.Lerp(18, 12, d / 32), cx = Mathf.Clamp(s.x / k, w / 2 + 8, W - w / 2 - 8), y = Mathf.Clamp(H - s.y / k, 130, 560), hp = x.bedHp / 100f;
             Txt(new Rect(cx - 100, y - 24, 200, 22), G.TeamNames[t] + " BED", d < 14 ? 16 : 13, Color.Lerp(G.TeamColors[t], Color.white, .35f)); Fill(new Rect(cx - w / 2 - 3, y - 3, w + 6, h + 6), Dark); Fill(new Rect(cx - w / 2, y, w, h), new Color(.25f, .1f, .12f)); Fill(new Rect(cx - w / 2, y, w * hp, h), HpColor(hp));
+        }
+    }
+    /// How much iron and gold lies at a generator, or how many diamonds. Only when you walk up to it.
+    void Waiting(PlayerCtl pc) {
+        if (pc == null || pc.cam == null || G.map == null) return; var cam = pc.cam; float k = Screen.height / H; const float FAR = 15;
+        foreach (var q in Game.I.piles) {
+            var a = q.Value; Pile b = null; int id = q.Key; var at = a.transform.position; // iron and gold of one base share a sign: 2n and 2n + 1
+            if (id < 8) { if (Game.I.piles.TryGetValue(id ^ 1, out var o)) { if (id % 2 == 1) continue; b = o; } at += Vector3.right * (id % 2 == 0 ? -.7f : .7f); }
+            at.y += 1.45f; float d = (at - cam.transform.position).magnitude; if (d > FAR) continue; var s = cam.WorldToScreenPoint(at); if (s.z < .5f) continue;
+            float al = Mathf.Clamp01((FAR - d) / 3), h = Mathf.Lerp(38, 22, d / FAR), wa = h * (1.15f + .42f * a.text.Length), wb = b ? h * (1.15f + .42f * b.text.Length) : 0, w = wa + wb + h * .3f, x = s.x / k - w / 2, y = H - s.y / k - h / 2; if (x > W || x + w < 0 || y > H) continue; y = Mathf.Max(y, 118);
+            Round(new Rect(x, y, w, h), new Color(.08f, .07f, .12f, .72f * al), h); Money(a, x + h * .15f, wa); if (b) Money(b, x + h * .15f + wa, wb);
+            void Money(Pile p, float px, float pw) { Coin(new Rect(px + h * .12f, y + h * .12f, h * .76f, h * .76f), p.res, al); Txt(new Rect(px + h * .9f, y, pw - h * .9f, h), p.text, Mathf.RoundToInt(h * .66f), new Color(1, 1, 1, al), TextAnchor.MiddleCenter); }
         }
     }
     void Spectating(PlayerInfo me, PlayerCtl pc, float cx, float cy) { // seeing through someone else's eyes

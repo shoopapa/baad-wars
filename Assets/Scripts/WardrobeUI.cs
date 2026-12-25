@@ -37,7 +37,7 @@ public partial class UI {
     void BoothUpdate() { // called every frame
         if (dressing && G.phase != Phase.Menu && G.phase != Phase.Lobby) CloseWardrobe();
         if (dressing && Keys.Tap(KeyCode.Escape)) CloseWardrobe();
-        bool show = dressing; if (PlayerCtl.I && PlayerCtl.I.cam) { var c = PlayerCtl.I.cam; if (show && c.cullingMask != 0) { worldMask = c.cullingMask; c.cullingMask = 0; } else if (!show && c.cullingMask == 0) c.cullingMask = worldMask; } // the wardrobe covers the whole screen, no need to draw the world behind it
+        bool show = dressing; if (PlayerCtl.I && PlayerCtl.I.cam) { var c = PlayerCtl.I.cam; if (show && c.cullingMask != 0) { worldMask = c.cullingMask; c.cullingMask = 0; } else if (!show && c.cullingMask == 0) { c.cullingMask = worldMask; if (behind) { behind.Release(); Destroy(behind); } } } // the wardrobe covers the whole screen, no need to draw the world behind it: Behind() does that now and then
         if (stage && stage.gameObject.activeSelf != show) stage.gameObject.SetActive(show);
         if (G.phase == Phase.Playing && PlayerCtl.I && PlayerCtl.I.watching is PlayerInfo w && !Face(w.skin, T(w))) { if (faces.Count > 40) { foreach (var f in faces.Values) if (f) { f.Release(); Destroy(f); } faces.Clear(); } faces[(w.skin ?? Skin.None, T(w))] = Snap(w.skin, G.TeamColors[T(w)], new Vector3(0, 1.55f, 0), .55f, 16, 96); }
         if (dressing) for (int n = 0; n < Skin.SLOTS * 32; n++) { int s = (tab + n / 32) % Skin.SLOTS, i = n % 32; if (i < Skin.Wear[s].Length && !Thumb(s, i)) { var f = Frames[s]; thumbs[(s, i)] = Snap(Skin.With(Skin.None, s, i, 0), Dummy, new Vector3(0, f.y, 0), f.half, f.turn, 160); break; } }
@@ -53,7 +53,12 @@ public partial class UI {
         for (int i = 0; i < 2; i++) doll.pupils[i].localPosition = doll.rest[i] + new Vector3(Mathf.Sin(t * 2.3f + i) * .03f, Mathf.Cos(t * 3.1f) * .025f - up * .03f, 0);
         Shoot(live, new Vector3(0, -900 + 1.17f, 0), 1.36f, lit, 7);
     }
-    float turnNow; int worldMask = -1;
+    float turnNow; int worldMask = -1; RenderTexture behind; float behindAt;
+    /// The barnyard behind the wardrobe. It's dim and mostly covered, so 30 times a second and not too sharp is plenty.
+    public void Behind(Camera c) {
+        if (!dressing || c.cullingMask != 0 || Time.unscaledTime < behindAt && Ok(behind)) return; behindAt = Time.unscaledTime + .032f; int h = Mathf.Min(Screen.height, 720), w = Mathf.RoundToInt(h * (float)Screen.width / Screen.height);
+        if (!Ok(behind) || behind.width != w || behind.height != h) { if (behind) { behind.Release(); Destroy(behind); } behind = NewRT(w, h); } c.cullingMask = worldMask; c.targetTexture = behind; c.Render(); c.targetTexture = null; c.cullingMask = 0;
+    }
     void LiveSheep(Rect r) { // drag it to spin it
         var e = Event.current; if (Ok(live)) Img(r, live, Color.white, ScaleMode.ScaleToFit);
         if (r.Contains(e.mousePosition) && e.type == EventType.MouseDrag) { spin -= e.delta.x * .8f; spinAt = Time.unscaledTime; e.Use(); }
@@ -61,7 +66,7 @@ public partial class UI {
 
     // ---------- the screen ----------
     void Wardrobe() {
-        Backdrop(); Title(48, "OUTFITS", 56, Pink); float x0 = W / 2 - 460; string s = MySkin;
+        if (Event.current.type == EventType.Repaint && Ok(behind)) GUI.DrawTexture(new Rect(0, 0, W, H), behind, ScaleMode.StretchToFill, false); Fill(new Rect(0, 0, W, H), new Color(.05f, .03f, .1f, .6f)); Title(48, "OUTFITS", 56, Pink); float x0 = W / 2 - 460; string s = MySkin;
         Box(new Rect(x0, 100, 326, 470), Panel); LiveSheep(new Rect(x0 + 6, 100, 314, 448)); Txt(new Rect(x0, 540, 326, 24), Praise[praise], 15, Cream);
         if (G.phase == Phase.Menu) for (int i = 0; i < 4; i++) { var d = new Rect(x0 + 14, 114 + i * 34, 28, 28); if (dollTeam == i) Fill(new Rect(d.x - 3, d.y - 3, 34, 34), Color.white); Box(d, G.TeamColors[i], 3); if (GUI.Button(d, GUIContent.none, GUIStyle.none)) dollTeam = i; }
         if (Btn(new Rect(x0, 584, 158, 44), "RANDOM", new Color(.6f, .4f, .9f), 21)) { SetSkin(Skin.Random()); spin = 0; }

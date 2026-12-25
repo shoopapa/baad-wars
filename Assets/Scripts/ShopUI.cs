@@ -110,14 +110,14 @@ public partial class UI {
         if (milk && milk.IsCreated()) return; // also rebuilds after the graphics device was lost
         for (int t = 1; t <= G.Melee.Length; t++) { int k = t; icons[(Item.Bat, t)] = Photo(p => Models.Weapon(Item.Bat, p, k)); }
         for (int t = 2; t <= 4; t++) { int k = t; icons[(Item.Wool, t)] = Photo(p => Models.Weapon(Item.Wool, p, k)); }
-        for (var i = Item.Pistol; i < Item.Grapple; i++) { var it = i; icons[(i, 1)] = Photo(p => Models.Weapon(it, p)); }
+        for (var i = Item.Pistol; i < Item.Grapple; i++) { var it = i; icons[(i, 1)] = Photo(p => Models.Weapon(it, p), null, G.Gun(it) != null ? 2.1f : 1); /* guns are dark, and so is what they're shown on */ }
         for (int i = 0; i < 3; i++) { var r = (Res)i; coins[i] = Photo(p => Models.Money(r, p), r == Res.Diamond ? new Vector3(14, 11, 0) : r == Res.Gold ? new Vector3(8, 28, 0) : new Vector3(32, 32, 0)); }
         for (int i = 0; i < 4; i++) { int team = i; bedPics[i] = Photo(p => Models.Bed(team, p), new Vector3(22, -68, 0)); }
         milk = Photo(p => { G.Prim(PrimitiveType.Cube, p, Vector3.zero, new Vector3(.5f, .75f, .5f), Color.white, false); G.Prim(PrimitiveType.Cube, p, new Vector3(0, .02f, 0), new Vector3(.52f, .25f, .52f), new Color(.3f, .6f, 1f), false); G.Prim(PrimitiveType.Cube, p, new Vector3(0, .4f, 0), new Vector3(.36f, .36f, .49f), Color.white, false, new Vector3(0, 0, 45)); });
     }
     static readonly List<Vector3> shape = new List<Vector3>();
     /// Fills the picture edge to edge, in plain white light, so icons look the same on every map.
-    static RenderTexture Photo(System.Action<Transform> build, Vector3? angle = null) {
+    static RenderTexture Photo(System.Action<Transform> build, Vector3? angle = null, float light = 1) {
         const int LAYER = 31; var root = new GameObject("Photo").transform; root.position = new Vector3(0, -900, 0); Batch.Raw = true; build(root); Batch.Raw = false;
         var parts = root.GetComponentsInChildren<MeshFilter>(); foreach (var f in parts) f.gameObject.layer = LAYER;
         Bounds Fit(Quaternion q) { // how much of the picture it takes up, seen from there
@@ -133,8 +133,8 @@ public partial class UI {
         var rt = new RenderTexture(160, 160, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, useMipMap = true, autoGenerateMips = true, filterMode = FilterMode.Trilinear }; rt.Create();
         var co = new GameObject("PhotoCam"); var cam = co.AddComponent<Camera>(); cam.enabled = false; cam.orthographic = true; cam.orthographicSize = Mathf.Max(b.extents.x, b.extents.y) * 1.05f; cam.nearClipPlane = .01f; cam.farClipPlane = 20; cam.cullingMask = 1 << LAYER; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.clear; cam.allowHDR = false;
         co.transform.rotation = look; co.transform.position = root.position + look * b.center - co.transform.forward * 8; cam.targetTexture = rt;
-        bool fog = RenderSettings.fog; var amb = RenderSettings.ambientLight; var sun = RenderSettings.sun; Color sc = default; float si = 0; var sr = Quaternion.identity; RenderSettings.fog = false; RenderSettings.ambientLight = new Color(.62f, .62f, .66f);
-        if (sun) { sc = sun.color; si = sun.intensity; sr = sun.transform.rotation; sun.color = Color.white; sun.intensity = 1; sun.transform.rotation = look * Quaternion.Euler(38, 28, 0); }
+        bool fog = RenderSettings.fog; var amb = RenderSettings.ambientLight; var sun = RenderSettings.sun; Color sc = default; float si = 0; var sr = Quaternion.identity; RenderSettings.fog = false; RenderSettings.ambientLight = new Color(.62f, .62f, .66f) * light;
+        if (sun) { sc = sun.color; si = sun.intensity; sr = sun.transform.rotation; sun.color = Color.white; sun.intensity = light; sun.transform.rotation = look * Quaternion.Euler(38, 28, 0); }
         cam.Render(); RenderSettings.fog = fog; RenderSettings.ambientLight = amb; if (sun) { sun.color = sc; sun.intensity = si; sun.transform.rotation = sr; }
         cam.targetTexture = null; DestroyImmediate(co); foreach (var f in parts) if (f.sharedMesh && f.sharedMesh.name == "wear") DestroyImmediate(f.sharedMesh); DestroyImmediate(root.gameObject); return rt;
     }

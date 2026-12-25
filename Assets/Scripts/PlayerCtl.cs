@@ -22,7 +22,7 @@ public partial class PlayerCtl : MonoBehaviour {
     float lastGround = -9, lastJump = -9, slideUntil, prevVy, ropeLen, nextGrapple, dip;
     float sprayIdx, lastShot = -9, reloadStart, chargeStart, swingAt = -9, vmKick, bobT, equipAt;
     Vector2 punch, punchTarget, sway; // x = pitch, y = yaw
-    Transform vmRoot; GameObject vm; Item vmItem, lastGun = Item.Pistol; int vmTier, gunTier; LineRenderer rope;
+    Transform vmRoot; GameObject vm; GunRig rig; Item vmItem, lastGun = Item.Pistol; int vmTier, gunTier; LineRenderer rope;
 
     public static void Create() {
         if (I) return;
@@ -113,14 +113,24 @@ public partial class PlayerCtl : MonoBehaviour {
         float baseFov = FOV + Mathf.Clamp((HSpeed() - RUN) * .9f, 0, 14);
         float want = zoom > 1 ? 2 * Mathf.Atan(Mathf.Tan(FOV * .5f * Mathf.Deg2Rad) / zoom) * Mathf.Rad2Deg : baseFov;
         cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, want, 1 - Mathf.Exp(-Time.deltaTime * (zoom > 1 ? 25 : 10)));
-        ThirdPerson(me);
+        if (me != null && G.phase == Phase.Playing) Body(me); ThirdPerson(me);
         UpdateViewmodel(look, G.Me, held, grounded ? Mathf.Clamp01(HSpeed() / RUN) : 0);
     }
     // ---------- emoting: step outside and look at yourself ----------
-    Transform self; Emoter selfEmote; string selfKey; float bodyYaw; int emoteHp; public bool BodyShown => self && self.gameObject.activeSelf; public float BodyYaw => BodyShown ? bodyYaw : yaw;
+    Transform self; Doll selfDoll; Emoter selfEmote; string selfSkin; int selfTeam; float bodyYaw; int emoteHp; public bool BodyShown => self && self.gameObject.activeSelf; public float BodyYaw => BodyShown ? bodyYaw : yaw;
+    /// Your own sheep, for emotes and for when you die. Made as soon as you're in the match, so it doesn't take time when it's needed.
+    void Body(PlayerInfo me) {
+        if (self && selfSkin == me.skin && selfTeam == me.team) return; if (self) Destroy(self.gameObject); self = new GameObject("Self").transform; selfDoll = Doll.Make(Models.Root("Vis", self).transform, G.TeamColors[Mathf.Clamp(me.team, 0, 3)], me.id, me.skin, true);
+        selfEmote = new Emoter(selfDoll); selfSkin = me.skin; selfTeam = me.team; foreach (var t in self.GetComponentsInChildren<Transform>()) t.gameObject.layer = 2; self.gameObject.SetActive(false);
+    }
+    /// You died: your body tumbles away in front of you, if there's room.
+    public void Fall(PlayerInfo me, Vector3 vel) {
+        Body(me); var turn = Quaternion.Euler(0, BodyYaw, 0); var f = turn * Vector3.forward; if (!BodyShown) { selfDoll.Rest(); float room = Physics.SphereCast(transform.position + Vector3.up, .35f, f, out var h, 1.3f, MASK, QueryTriggerInteraction.Ignore) ? h.distance : 1.3f; self.SetPositionAndRotation(transform.position + f * room + (crouched ? Vector3.up * .3f : Vector3.zero), crouched ? turn * Quaternion.Euler(75, 0, 0) : turn); }
+        Ragdoll.Drop(selfDoll, vel * .6f + f * 4.5f);
+    }
     void ThirdPerson(PlayerInfo me) {
         bool on = alive && G.phase == Phase.Playing && me != null && me.emote >= 0; if (!on) { if (BodyShown) { selfEmote.End(); self.gameObject.SetActive(false); vmRoot.gameObject.SetActive(alive); equipAt = Time.time; } return; }
-        string key = me.skin + me.team; if (!self || selfKey != key) { if (self) Destroy(self.gameObject); self = new GameObject("Self").transform; var d = Doll.Make(Models.Root("Vis", self).transform, G.TeamColors[Mathf.Clamp(me.team, 0, 3)], me.id, me.skin, true); selfEmote = new Emoter(d); selfKey = key; foreach (var t in self.GetComponentsInChildren<Transform>()) t.gameObject.layer = 2; self.gameObject.SetActive(false); }
+        Body(me);
         if (!BodyShown) { bodyYaw = yaw; self.gameObject.SetActive(true); vmRoot.gameObject.SetActive(false); }
         self.SetPositionAndRotation(transform.position, Quaternion.Euler(0, bodyYaw, 0)); selfEmote.Tick(me.emote, me.emoteAt);
         var q = Quaternion.Euler(Mathf.Clamp(pitch + 8, -35, 80), yaw, 0); var from = transform.position + Vector3.up * 1.35f; var back = q * Vector3.back; float far = Physics.SphereCast(from, .2f, back, out var h, 4, MASK, QueryTriggerInteraction.Ignore) ? Mathf.Max(h.distance, .6f) : 4; cam.transform.SetPositionAndRotation(from + back * far, q);
@@ -160,8 +170,10 @@ public partial class PlayerCtl : MonoBehaviour {
     /// Someone fired, swung or threw. If we're watching them, move their hands too. Returns where the shot should seem to come from.
     public Vector3 WatchedShot(int id, Item i, Vector3 from) {
         if (watching == null || watching.id != id) return from; var g = G.Gun(i); if (g == null) { swingAt = Time.time; return from; }
-        vmKick = Mathf.Min(vmKick + .35f + g.kick * .15f, 1.3f); return scoped ? cam.transform.TransformPoint(0, -.12f, .5f) : vmRoot.TransformPoint(0, .05f, .5f);
+        vmKick = Mathf.Min(vmKick + .35f + g.kick * .15f, 1.3f); return FromGun(i, scoped ? cam.transform.TransformPoint(0, -.12f, .5f) : vmRoot.TransformPoint(0, .05f, .5f));
     }
+    /// Works the gun in your hands. Returns where the shot should seem to come from: its muzzle, if you can see it.
+    Vector3 FromGun(Item i, Vector3 other) { if (!rig || rig.item != i) return other; rig.Fire(); return scoped ? other : rig.Muzzle; }
     void Orbit() {
         Vector3 c = Vector3.zero; foreach (var s in G.map.spawn) c += s / G.map.spawn.Length;
         float r = 20; foreach (var s in G.map.spawn) r = Mathf.Max(r, Vector3.Distance(s, c) * .9f);
@@ -335,7 +347,7 @@ public partial class PlayerCtl : MonoBehaviour {
         foreach (var k in hits) HitPlayer(k.Key, k.Value.dmg, k.Value.head, k.Value.dir);
         foreach (var k in beds) HitBed(k.Key, k.Value);
         Vector3 muzzle = scoped ? cam.transform.TransformPoint(0, -.12f, .5f) : vmRoot.TransformPoint(0, .05f, .5f);
-        Fx.Shot(held, muzzle, first); Net.ToServer(Msg.Fire, hi, muzzle, first);
+        Fx.Shot(held, FromGun(held, muzzle), first); Net.ToServer(Msg.Fire, hi, muzzle, first);
         // learnable recoil: climbs for 8 shots, then sways left and right
         int n = Mathf.FloorToInt(sprayIdx);
         punchTarget.x -= g.kick * (n < 8 ? .9f : .12f); punchTarget.y += g.kick * (n < 3 ? .08f : Mathf.Sin((n - 3) * .42f) * .75f);
@@ -388,19 +400,21 @@ public partial class PlayerCtl : MonoBehaviour {
         int vt = G.LookTier(who, item);
         if (!vm || vmItem != item || vmTier != vt) {
             if (vm) Destroy(vm);
-            vm = Models.Weapon(item, vmRoot, vt); vmItem = item; vmTier = vt;
+            vm = Models.Weapon(item, vmRoot, vt); vmItem = item; vmTier = vt; rig = vm ? vm.GetComponent<GunRig>() : null;
             if (vm) foreach (var c in vm.GetComponentsInChildren<Collider>()) { c.enabled = false; Destroy(c); }
             if (vm && item == Item.Wool) vm.transform.localScale = Vector3.one * .62f; else if (vm && item == Item.SheepBomb) { vm.transform.localScale = Vector3.one * .42f; vm.transform.localEulerAngles = new Vector3(0, -115, 0); } else if (vm && item == Item.Pearl) vm.transform.localScale = Vector3.one * .75f; // so they don't hide the view
         }
         if (vm && vm.activeSelf == scoped) vm.SetActive(!scoped);
         float dt = Time.deltaTime; bobT += dt * 11 * sp;
         sway = Vector2.Lerp(sway, Vector2.ClampMagnitude(look, 6), 1 - Mathf.Exp(-dt * 10));
-        float dipR = reloading ? Mathf.Sin(reloadFrac * Mathf.PI) : 0, eq = 1 - Mathf.Clamp01((Time.time - equipAt) / .25f);
+        float dipR = 0; if (reloading && G.Gun(item) is GunStats gs) { float s = reloadFrac * gs.reload; dipR = Mathf.SmoothStep(0, 1, s / .22f) * Mathf.SmoothStep(0, 1, (gs.reload - s) / .2f + .15f); } // held up so you can see the magazine go in and out
+        float eq = 1 - Mathf.Clamp01((Time.time - equipAt) / .25f);
         float st = (Time.time - swingAt) / .28f, sw = st < 1 ? Mathf.Sin(st * Mathf.PI) : 0, ch = charging ? Mathf.Clamp01((Time.time - chargeStart) / .5f) : 0;
         var pos = new Vector3(.26f, -.26f, .48f);
         pos += new Vector3(Mathf.Sin(bobT) * .014f * sp - sway.x * .006f, -Mathf.Abs(Mathf.Cos(bobT)) * .016f * sp - sway.y * .006f, 0);
-        pos += new Vector3(-sw * .12f, -dipR * .16f - eq * .3f + ch * .08f - dip * .15f, -vmKick * .07f + sw * .2f - ch * .12f);
+        pos += new Vector3(-sw * .12f - dipR * .05f, -dipR * .015f - eq * .3f + ch * .08f - dip * .15f, -vmKick * .07f + sw * .2f - ch * .12f);
         vmRoot.localPosition = pos;
-        vmRoot.localRotation = Quaternion.Euler(-vmKick * 7 + dipR * 40 + eq * 40 + sw * 65 - ch * 25 + sway.y, sway.x - sw * 25, dipR * 25 - sway.x * 1.5f);
+        vmRoot.localRotation = Quaternion.Euler(-vmKick * 7 - dipR * 22 + eq * 40 + sw * 65 - ch * 25 + sway.y, sway.x - sw * 25 - dipR * 24, -dipR * 26 - sway.x * 1.5f);
+        if (rig) { bool mine = who == G.Me; rig.Tick(mine && reloading ? reloadFrac : -1, mine && mags[(int)item] <= 0, mine ? rb.linearVelocity : Vector3.zero, !scoped); }
     }
 }
