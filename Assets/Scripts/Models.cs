@@ -32,7 +32,8 @@ public static class Models {
         G.Prim(PrimitiveType.Cylinder, p, pos, V(dia, len * .5f, dia), c, col, alongZ ? V(90, 0, 0) : Vector3.zero);
     static Vector2 V2(float z, float r) => new Vector2(z, r);
     /// Flat-shaded 8-sided solid of revolution along +Z. Each point is (z, radius); both ends are capped.
-    static GameObject Lathe(Transform p, Color c, params Vector2[] prof) {
+    static GameObject Lathe(Transform p, Color c, params Vector2[] prof) => Lathe(p, c, 0, prof);
+    static GameObject Lathe(Transform p, Color c, float emit, params Vector2[] prof) {
         const int N = 8; var v = new System.Collections.Generic.List<Vector3>(); 
         Vector3 At(Vector2 q, int k) { float a = k * Mathf.PI * 2 / N; return new Vector3(Mathf.Cos(a) * q.y, Mathf.Sin(a) * q.y, q.x); }
         Vector2 first = prof[0], last = prof[prof.Length - 1];
@@ -41,8 +42,8 @@ public static class Models {
             v.AddRange(new[] { new Vector3(0, 0, first.x), At(first, k + 1), At(first, k), new Vector3(0, 0, last.x), At(last, k), At(last, k + 1) });
         }
         var tri = new int[v.Count]; for (int i = 0; i < tri.Length; i++) tri[i] = i;
-        var m = new Mesh(); m.SetVertices(v); m.triangles = tri; m.RecalculateNormals(); m.RecalculateBounds();
-        var o = Root("Lathe", p); o.AddComponent<MeshFilter>().mesh = m; o.AddComponent<MeshRenderer>().sharedMaterial = G.Mat(c); return o;
+        var m = new Mesh { name = "wear" }; m.SetVertices(v); m.triangles = tri; m.RecalculateNormals(); m.RecalculateBounds(); // called wear so whoever welds it clears it up
+        var o = Root("Lathe", p); o.AddComponent<MeshFilter>().sharedMesh = m; o.AddComponent<MeshRenderer>().sharedMaterial = G.Mat(c, emit); return o;
     }
     // The throwing pearl: a little sphere of cubes in four shades, dark shell with bright glints
     static readonly Color[] PearlCol = { new Color(.02f, .15f, .2f), new Color(.04f, .32f, .4f), new Color(.1f, .55f, .62f), new Color(.6f, .98f, .95f) }; static Mesh[] pearl;
@@ -80,7 +81,7 @@ public static class Models {
     }
 
     public static GameObject Weapon(Item item, Transform parent, int tier = 1) {
-        var g = Root("W_" + item, parent); var t = g.transform;
+        var g = Root("W_" + item, parent); var t = g.transform; string kit = "W_" + item + (item == Item.Bat || item == Item.Wool ? tier : 1); if (Batch.Have(kit, t)) return g;
         switch (item) {
             case Item.Bat: { // baseball bats, cocked up so you can see them. Tier 1 wood, 2 nails, 3 metal, 4 gold
                 var b = Root("Bat", t).transform; b.localEulerAngles = V(-52, -14, 0);
@@ -137,7 +138,7 @@ public static class Models {
                 for (int i = 0; i < 3; i++) { var a = Quaternion.Euler(0, 0, i * 120 + 10) * Vector3.up; Cube(t, V(0, .04f, .42f) + a * .07f, V(.03f, .03f, .17f), Grey, Quaternion.LookRotation(a * .8f + Vector3.forward).eulerAngles); }
                 break;
         }
-        return g;
+        Batch.Kit(kit, t); return g;
     }
 
     static readonly Vector4[] fluff = { // x y z size
@@ -151,10 +152,11 @@ public static class Models {
     }
     public static GameObject Sheep(Transform parent) {
         var g = Root("Sheep", parent); var t = g.transform;
+        var b = g.AddComponent<BoxCollider>(); b.center = V(0, .5f, .04f); b.size = V(.7f, 1f, 1.1f); if (Batch.Have("Sheep", t)) return g;
         foreach (var f in fluff) Ball(t, V(f.x, f.y, f.z), V(1, .92f, 1) * f.w, White, false, V(f.x * 200, f.z * 300, 10));
         for (int i = 0; i < 4; i++) Tube(t, V(i % 2 == 0 ? .17f : -.17f, .15f, i < 2 ? .22f : -.24f), .1f, .3f, Skin, false);
         var h = Root("Face", t); h.transform.localPosition = V(0, .72f, .44f); SheepHead(h.transform, 1);
-        var b = g.AddComponent<BoxCollider>(); b.center = V(0, .5f, .04f); b.size = V(.7f, 1f, 1.1f); return g;
+        Batch.Kit("Sheep", t); return g;
     }
 
     public static GameObject Bed(int team, Transform parent) {
@@ -167,6 +169,19 @@ public static class Models {
         for (int i = 0; i < 4; i++) Ball(t, V(i % 2 == 0 ? .5f : -.5f, .1f, i < 2 ? 1f : -1f), Vector3.one * .24f, Dark);
         Ball(t, V(.6f, 1.36f, 1.18f), Vector3.one * .26f, c, false, default, .5f); Ball(t, V(-.6f, 1.3f, 1.18f), Vector3.one * .2f, c, false, default, .5f);
         return g;
+    }
+
+    /// Team colours to wear on top of an outfit: a chunky neckerchief with a tail front and back, and a band on each arm.
+    public static void Scarf(Transform body, Transform armL, Transform armR, Color c) {
+        var n = Root("Scarf", body).transform; n.localPosition = V(0, 1.16f, 0); n.localScale = V(1, 1, .92f); var ring = Lathe(n, c, .25f, V2(-.075f, .34f), V2(-.045f, .43f), V2(.035f, .42f), V2(.07f, .31f)).transform; ring.localEulerAngles = V(-90, 0, 0);
+        foreach (int s in new[] { -1, 1 }) G.Prim(PrimitiveType.Cube, body, V(s * .13f, 1.0f, s * .41f), V(.17f, .36f, .05f), c, false, V(s * -10, 0, s * 9), .25f);
+        foreach (var a in new[] { armL, armR }) Lathe(a, c, .25f, V2(-.05f, .115f), V2(-.04f, .13f), V2(.04f, .13f), V2(.05f, .115f)).transform.SetLocalPositionAndRotation(V(0, -.2f, 0), Quaternion.Euler(-90, 0, 0));
+    }
+    static readonly string[] ShopWord = { "111 101 111 111", "100 101 101 101", "111 111 101 111", "001 101 101 100", "111 101 111 100" };
+    /// A SHOP board over the stall, readable from both sides. Little cubes, welded with the rest of the map (text would show through walls).
+    static void ShopSign(Transform stall) {
+        var g = Root("Sign", stall).transform; g.localPosition = V(0, 3.22f, .6f); Cube(g, Vector3.zero, V(1.9f, .74f, .1f), Dark); foreach (int s in new[] { -1, 1 }) Cube(g, V(s * .8f, -.45f, 0), V(.08f, .4f, .08f), Wood);
+        foreach (int s in new[] { -1, 1 }) for (int y = 0; y < 5; y++) for (int x = 0; x < 15; x++) if (ShopWord[y][x] == '1') G.Prim(PrimitiveType.Cube, g, V((7 - x) * .108f * s, (2 - y) * .108f, .06f * s), V(.109f, .109f, .04f), Banana, false, default, .3f);
     }
 
     public static GameObject Shopkeeper(int team, Transform parent) {
@@ -182,17 +197,69 @@ public static class Models {
         Cube(t, V(0, .45f, .5f), V(2f, .9f, .5f), Wood, default, true); Cube(t, V(0, .95f, .5f), V(2.2f, .1f, .7f), Color.Lerp(Wood, Color.white, .3f), V(0, 0, 2), true);
         for (int i = 0; i < 2; i++) Tube(t, V(i == 0 ? 1f : -1f, 1.3f, .72f), .09f, 2.6f, Wood, false, true);
         for (int i = 0; i < 6; i++) Cube(t, V(-.95f + i * .38f, 2.62f, .6f), V(.38f, .07f, .9f), i % 2 == 0 ? c : White, V(18, 0, 2));
-        Weapon(Item.Pistol, t).transform.localPosition = V(.6f, 1.06f, .5f); Weapon(Item.Wool, t).transform.localPosition = V(-.65f, 1.1f, .4f);
+        ShopSign(t); Weapon(Item.Pistol, t).transform.localPosition = V(.6f, 1.06f, .5f); Weapon(Item.Wool, t).transform.localPosition = V(-.65f, 1.1f, .4f);
         return g;
     }
 
+    // ---------- money: a steel bar, a gold coin with a star, a cut diamond. One shared mesh each, with a dark edge so they stand out on any ground ----------
+    static readonly Color Edge = new Color(.07f, .08f, .16f); static readonly Mesh[] money = new Mesh[3]; static readonly Material[][] moneyMat = new Material[3][];
+    /// Flat-shaded mesh from triangle lists, one submesh each. The last submesh is the first ones again, a bit bigger and inside out: that's the dark edge.
+    static Mesh Edged(string name, float grow, params List<Vector3>[] parts) {
+        var v = new List<Vector3>(); var m = new Mesh { name = name, subMeshCount = parts.Length + 1 }; var subs = new List<int[]>(); var rim = new List<Vector3>();
+        var push = new Dictionary<Vector3Int, Vector3>(); Vector3Int Key(Vector3 p) => Vector3Int.RoundToInt(p * 1000);
+        void Put(List<Vector3> q) { var t = new int[q.Count]; for (int i = 0; i < t.Length; i++) t[i] = v.Count + i; v.AddRange(q); subs.Add(t); }
+        foreach (var q in parts) {
+            for (int i = 0; i < q.Count; i += 3) { if (Vector3.Dot(Vector3.Cross(q[i + 1] - q[i], q[i + 2] - q[i]), q[i] + q[i + 1] + q[i + 2]) < 0) (q[i + 1], q[i + 2]) = (q[i + 2], q[i + 1]); var n = Vector3.Cross(q[i + 1] - q[i], q[i + 2] - q[i]).normalized; for (int k = 0; k < 3; k++) { push.TryGetValue(Key(q[i + k]), out var o); push[Key(q[i + k])] = o + n; } }
+            Put(q);
+        }
+        foreach (var q in parts) for (int i = 0; i < q.Count; i += 3) foreach (int k in new[] { 0, 2, 1 }) rim.Add(q[i + k] + push[Key(q[i + k])].normalized * grow);
+        Put(rim); m.SetVertices(v); for (int i = 0; i < subs.Count; i++) m.SetTriangles(subs[i], i); m.RecalculateNormals(); m.RecalculateBounds(); return m;
+    }
+    static void Quad(List<Vector3> l, Vector3 a, Vector3 b, Vector3 c, Vector3 d) { l.Add(a); l.Add(b); l.Add(c); l.Add(a); l.Add(c); l.Add(d); }
+    static Mesh MoneyMesh(Res r) {
+        List<Vector3> L() => new List<Vector3>(); Vector3 At(int k, int n, float rad, float y) { float a = k * Mathf.PI * 2 / n; return V(Mathf.Cos(a) * rad, y, Mathf.Sin(a) * rad); }
+        if (r == Res.Diamond) { // flat top, wide shoulders, long point
+            List<Vector3> pale = L(), mid = L(), deep = L(); const int N = 8;
+            for (int k = 0; k < N; k++) {
+                Vector3 t0 = At(k, N, .2f, .24f), t1 = At(k + 1, N, .2f, .24f), g0 = At(k, N, .36f, .08f), g1 = At(k + 1, N, .36f, .08f), tip = V(0, -.36f, 0);
+                pale.AddRange(new[] { V(0, .24f, 0), t0, t1 }); Quad(k % 2 == 0 ? pale : mid, t0, g0, g1, t1); (k % 4 == 0 ? pale : k % 2 == 0 ? mid : deep).AddRange(new[] { g0, tip, g1 });
+            }
+            return Edged("Diamond", .035f, pale, mid, deep);
+        }
+        if (r == Res.Gold) { // stands on its edge, faces +-Z
+            List<Vector3> face = L(), rim = L(), star = L(); const int N = 12; Vector3 C(int k, float rad, float z) { var p = At(k, N, rad, 0); return V(p.x, p.z, z); }
+            foreach (int s in new[] { -1, 1 }) {
+                for (int k = 0; k < N; k++) { face.AddRange(new[] { V(0, 0, s * .045f), C(k, .25f, s * .045f), C(k + 1, .25f, s * .045f) }); Quad(rim, C(k, .25f, s * .045f), C(k + 1, .25f, s * .045f), C(k + 1, .31f, s * .065f), C(k, .31f, s * .065f)); }
+                for (int k = 0; k < 10; k++) { Vector3 P(int i) { float a = (i * 36 + 90) * Mathf.Deg2Rad, q = i % 2 == 0 ? .19f : .085f; return V(Mathf.Cos(a) * q, Mathf.Sin(a) * q, s * .045f); } star.AddRange(new[] { V(0, 0, s * .085f), P(k), P(k + 1) }); }
+            }
+            for (int k = 0; k < N; k++) Quad(rim, C(k, .31f, -.065f), C(k + 1, .31f, -.065f), C(k + 1, .31f, .065f), C(k, .31f, .065f));
+            return Edged("Coin", .035f, face, rim, star);
+        }
+        List<Vector3> top = L(), side = L(), end = L(); Vector3 B(int x, int z, float y) => V(x * (y > 0 ? .25f : .33f), y, z * (y > 0 ? .1f : .17f)); const float H = .1f; // an ingot
+        Quad(top, B(-1, -1, H), B(-1, 1, H), B(1, 1, H), B(1, -1, H)); Quad(side, B(-1, -1, -H), B(1, -1, -H), B(1, 1, -H), B(-1, 1, -H)); foreach (int s in new[] { -1, 1 }) { Quad(side, B(-1, s, -H), B(1, s, -H), B(1, s, H), B(-1, s, H)); Quad(end, B(s, -1, -H), B(s, 1, -H), B(s, 1, H), B(s, -1, H)); }
+        return Edged("Ingot", .035f, top, side, end);
+    }
+    /// Just the model, around its own middle. Also photographed for the HUD and the shop.
+    public static GameObject Money(Res r, Transform parent) {
+        int i = (int)r; if (!money[i]) money[i] = MoneyMesh(r);
+        if (moneyMat[i] == null || !moneyMat[i][0]) moneyMat[i] = r == Res.Diamond ? new[] { G.Mat(new Color(.82f, 1f, 1f), .3f), G.Mat(new Color(.3f, .92f, 1f), .3f), G.Mat(new Color(.08f, .62f, .95f), .3f), G.Mat(Edge) }
+            : r == Res.Gold ? new[] { G.Mat(new Color(1f, .82f, .2f), .2f), G.Mat(new Color(1f, .62f, .08f), .15f), G.Mat(new Color(.85f, .42f, .05f), .1f), G.Mat(Edge) } : new[] { G.Mat(new Color(.95f, .96f, 1f), .1f), G.Mat(new Color(.68f, .71f, .79f)), G.Mat(new Color(.5f, .53f, .62f)), G.Mat(Edge) };
+        var o = Root("Money", parent); o.AddComponent<MeshFilter>().sharedMesh = money[i]; o.AddComponent<MeshRenderer>().sharedMaterials = moneyMat[i]; return o;
+    }
     public static GameObject ResPickup(Res r, Transform parent) {
         var g = Root("Res_" + r, parent); var s = Root("Spin", g.transform); s.transform.localPosition = V(0, .3f, 0); s.AddComponent<ResSpin>();
-        var t = s.transform; var c = G.ResColors[(int)r];
-        if (r == Res.Iron) { Cube(t, Vector3.zero, V(.4f, .14f, .2f), c, V(0, 0, 12)); Cube(t, V(0, .1f, 0), V(.3f, .1f, .15f), c, V(0, 0, 12)); }
-        else if (r == Res.Gold) { Tube(t, Vector3.zero, .38f, .08f, c); Ball(t, Vector3.zero, V(.2f, .2f, .16f), Orange); }
-        else { G.Prim(PrimitiveType.Cube, t, Vector3.zero, Vector3.one * .27f, c, false, V(45, 0, 35), .5f); Ball(t, V(.12f, .15f, 0), Vector3.one * .1f, White, false, default, 1f); }
-        return g;
+        if (!Batch.Have("Res_" + r, s.transform)) { Money(r, s.transform).transform.localEulerAngles = r == Res.Iron ? V(0, 0, 14) : V(12, 0, 0); Batch.Kit("Res_" + r, s.transform); } return g;
+    }
+    /// Where the nth thing in a pile sits: five round the bottom, three on those, one on top.
+    public static Vector3 PileSpot(int j) { if (j >= 8) return V(0, .8f, 0); bool low = j < 5; float a = low ? j * 72 : j * 120 + 36, r = low ? .42f : .22f; a *= Mathf.Deg2Rad; return V(Mathf.Cos(a) * r, low ? .05f : .43f, Mathf.Sin(a) * r); }
+    /// Rocks round a generator that show what comes out of it: crystals, or iron and gold. Looks only, nothing to bump into.
+    public static void Ore(Transform parent, Vector3 at, float r, bool diamond) {
+        var g = Root("Ore", parent); g.transform.localPosition = at; var t = g.transform; Color rock = new Color(.36f, .34f, .42f), dark = new Color(.25f, .24f, .31f); int n = diamond ? 5 : 6;
+        for (int i = 0; i < n; i++) {
+            float a = i * 360f / n + (diamond ? 18 : 30), s = .8f + i * 7 % 5 * .12f; var o = Quaternion.Euler(0, a, 0) * Vector3.forward * r; Ball(t, o, V(.62f, .42f, .52f) * s, i % 2 == 0 ? rock : dark, false, V(0, a * 1.7f, 0));
+            if (diamond) for (int k = 0; k < 3; k++) { float h = (k == 0 ? .95f : .55f) * s, w = k == 0 ? .11f : .075f; var c = Lathe(t, k == 0 ? new Color(.3f, .92f, 1f) : k == 1 ? new Color(.82f, 1f, 1f) : new Color(.08f, .62f, .95f), .3f, V2(0, w * .8f), V2(h * .72f, w), V2(h, 0)).transform; c.localPosition = o + Quaternion.Euler(0, a + k * 120, 0) * V(k == 0 ? 0 : .13f, .08f, 0); c.localRotation = Quaternion.Euler(0, a + k * 130, 0) * Quaternion.Euler(-90 + (k == 0 ? 8 : 26), 0, 0); }
+            else for (int k = 0; k < 4; k++) { bool gold = i % 2 == 0; Ball(t, o + Quaternion.Euler(0, a + k * 90, 0) * V(.17f, .12f, .05f) * s + V(0, k % 2 * .07f, 0), Vector3.one * .16f * s, gold ? new Color(1f, .75f, .12f) : new Color(.86f, .88f, .95f), false, V(k * 40, k * 70, 0), gold ? .25f : .1f); }
+        }
     }
 
     static readonly Color[] FrameCol = { new Color(.55f, .33f, .16f), new Color(.72f, .75f, .8f), new Color(.3f, .92f, 1f) }; static Mesh frame; // wood, iron, diamond
@@ -210,11 +277,11 @@ public static class Models {
     /// Show a placed block at its team's Tough Wool level.
     public static void SetBlockLevel(GameObject block, int level) { var old = block.transform.Find("Frame"); if (old) Object.DestroyImmediate(old.gameObject); if (level > 0) Frame(block.transform, level); }
     public static GameObject Block(int team, Transform parent) {
-        const float S = G.CELL * .98f; var g = Root("Block", parent); var t = g.transform; var c = Color.Lerp(White, G.TeamColors[team], .45f);
+        const float S = G.CELL * .98f; var g = Root("Block", parent); var t = g.transform; var c = Color.Lerp(White, G.TeamColors[team], .45f); g.AddComponent<BoxCollider>().size = Vector3.one * S; if (Batch.Have("Block" + team, t)) return g;
         Cube(t, Vector3.zero, Vector3.one * S, c); var l = Color.Lerp(c, Color.white, .25f);
         Ball(t, V(.25f, .69f, -.2f), V(.7f, .16f, .6f), l); Ball(t, V(-.69f, .2f, .2f), V(.16f, .7f, .6f), l); Ball(t, V(.69f, -.2f, .15f), V(.16f, .6f, .7f), l);
         Ball(t, V(.2f, -.15f, .69f), V(.7f, .6f, .16f), l); Ball(t, V(-.2f, .2f, -.69f), V(.6f, .7f, .16f), l);
-        g.AddComponent<BoxCollider>().size = Vector3.one * S; return g;
+        Batch.Kit("Block" + team, t); return g;
     }
 }
 
@@ -251,27 +318,28 @@ public class Avatar3D : MonoBehaviour {
     }
     public void Refresh(PlayerInfo p) {
         if (p.team != team || p.name != shown || p.skin != skin || !vis) Build(p);
-        SetHeld(p.held); if (vis.gameObject.activeSelf != p.alive) { vis.gameObject.SetActive(p.alive); if (p.alive) { transform.position = last = target = p.pos; } }
+        SetHeld(p.held); if (vis.gameObject.activeSelf != p.alive) { vis.gameObject.SetActive(p.alive); if (p.alive) { transform.position = last = target = p.pos; p.net.Clear(); } }
     }
 
     static Transform Pivot(Transform p, string n, Vector3 pos) { var o = Models.Root(n, p); o.transform.localPosition = pos; return o.transform; }
     void Build(PlayerInfo p) {
         if (vis) { vis.gameObject.SetActive(false); Destroy(vis.gameObject); } if (bubbleMat) Destroy(bubbleMat);
         team = p.team; shown = p.name; skin = p.skin; weapon = null; hasHeld = false;
-        var c = G.TeamColors[Mathf.Clamp(team, 0, 3)]; var pale = Color.Lerp(c, Color.white, .55f);
+        var c = G.TeamColors[Mathf.Clamp(team, 0, 3)]; 
         vis = Pivot(transform, "Vis", Vector3.zero);
         var cap = Pivot(vis, "Body", new Vector3(0, .62f, 0)).gameObject.AddComponent<CapsuleCollider>(); cap.radius = .33f; cap.height = 1.24f;
-        var doll = Doll.Make(vis, c, id, p.skin); wob = doll.wob; head = doll.head; legL = doll.legL; legR = doll.legR; armL = doll.armL; armR = doll.armR; pupils = doll.pupils; rest = doll.rest; emoter?.End(); emoter = new Emoter(doll);
+        var doll = Doll.Make(vis, c, id, p.skin, true); wob = doll.wob; head = doll.head; legL = doll.legL; legR = doll.legR; armL = doll.armL; armR = doll.armR; pupils = doll.pupils; rest = doll.rest; emoter?.End(); emoter = new Emoter(doll);
         head.gameObject.AddComponent<SphereCollider>().radius = .33f / head.localScale.x; // same size target whatever the head
         hand = Pivot(vis, "Hand", new Vector3(.4f, 1f, .42f));
         bubble = Models.Ball(vis, new Vector3(0, .95f, 0), Vector3.one * 2.5f, c); bubbleMat = G.FadeMat(new Color(.6f, .95f, 1, .25f)); bubble.GetComponent<Renderer>().sharedMaterial = bubbleMat; bubble.SetActive(false);
-        label = Pivot(vis, "Name", new Vector3(0, 2.3f, 0)); var tm = label.gameObject.AddComponent<TextMesh>(); var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        tm.font = font; tm.GetComponent<MeshRenderer>().sharedMaterial = font.material; tm.text = shown; tm.color = pale; tm.fontSize = 48; tm.characterSize = .055f; tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center;
+        label = Pivot(vis, "Name", new Vector3(0, 2.25f, 0)); var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); // team colour on a dark copy of itself, so it reads against sky and grass
+        for (int i = 0; i < 2; i++) { var o = Pivot(label, i == 0 ? "Shade" : "Text", i == 0 ? new Vector3(.018f, -.018f, 0) : Vector3.zero).gameObject; var tm = o.AddComponent<TextMesh>(); var mr = tm.GetComponent<MeshRenderer>(); mr.sharedMaterial = font.material; mr.sortingOrder = i; tm.font = font; tm.text = shown; tm.color = i == 0 ? new Color(.05f, .04f, .1f, .95f) : Color.Lerp(c, Color.white, .3f); tm.fontSize = 48; tm.fontStyle = FontStyle.Bold; tm.characterSize = .055f; tm.anchor = TextAnchor.LowerCenter; tm.alignment = TextAlignment.Center; }
     }
     void Update() {
         if (!G.players.TryGetValue(id, out var p)) return;
-        Refresh(p); float dt = Mathf.Max(Time.deltaTime, 1e-4f), k = 1 - Mathf.Exp(-18 * dt);
+        Refresh(p); float dt = Mathf.Max(Time.deltaTime, 1e-4f), k;
         rope.enabled = p.alive && p.grappling; if (!p.alive) { emoter.End(); return; }
+        if (p.net.Any) { p.net.Get(out target, out tyaw, out tpitch); k = 1 - Mathf.Exp(-60 * dt); } else k = 1 - Mathf.Exp(-18 * dt); // from another machine: already smooth
         transform.position = (target - transform.position).sqrMagnitude > 64 ? target : Vector3.Lerp(transform.position, target, k);
         yaw = Mathf.LerpAngle(yaw, tyaw, k); pitch = Mathf.LerpAngle(pitch, tpitch, k); transform.rotation = Quaternion.Euler(0, yaw, 0);
         var vel = Vector3.ClampMagnitude((transform.position - last) / dt, 40); last = transform.position;
@@ -296,7 +364,7 @@ public class Avatar3D : MonoBehaviour {
             seen = (me != null && me.team == team) || (dist < 35 && !(Physics.Linecast(cam.transform.position, head.position, out var hit) && hit.collider.GetComponentInParent<Avatar3D>() != this));
             if (label.gameObject.activeSelf != seen) label.gameObject.SetActive(seen);
         }
-        if (seen) label.rotation = cam.transform.rotation;
+        if (seen) { label.rotation = cam.transform.rotation; label.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(cam.transform.position, label.position) * cam.fieldOfView / 640, .3f, 4); } // about the same size on screen near and far
     }
     void OnDestroy() { if (bubbleMat) Destroy(bubbleMat); }
 }

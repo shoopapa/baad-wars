@@ -8,8 +8,8 @@ public partial class UI {
     (string title, string detail, string yes, System.Action go) ask;
     static float vol = .8f;
 
-    static void LoadSettings() { PlayerCtl.sens = PlayerPrefs.GetFloat("sens", 2); PlayerCtl.FOV = PlayerPrefs.GetFloat("fov", 85); AudioListener.volume = vol = PlayerPrefs.GetFloat("vol", 1); }
-    static void SaveSettings() { PlayerPrefs.SetFloat("sens", PlayerCtl.sens); PlayerPrefs.SetFloat("fov", PlayerCtl.FOV); PlayerPrefs.SetFloat("vol", vol); PlayerPrefs.Save(); }
+    static void LoadSettings() { Sfx.Begin(); PlayerCtl.sens = PlayerPrefs.GetFloat("sens", 2); PlayerCtl.FOV = PlayerPrefs.GetFloat("fov", 85); AudioListener.volume = vol = PlayerPrefs.GetFloat("vol", 1); }
+    static void SaveSettings() { PlayerPrefs.SetFloat("sens", PlayerCtl.sens); PlayerPrefs.SetFloat("fov", PlayerCtl.FOV); PlayerPrefs.SetFloat("vol", vol); Sfx.Save(); PlayerPrefs.Save(); }
 
     void OpenPause(string p = "main") { Paused = true; page = p; back = ""; G.shopOpen = false; WheelOpen = false; Sfx.Play2D("click", .5f); }
     void ClosePause() { if (!Paused) return; Paused = false; leaving = false; slide = null; SaveSettings(); }
@@ -60,10 +60,11 @@ public partial class UI {
         if (Btn(new Rect(r.x + 40 + half, r.yMax - 76, half, 52), ask.yes, Bad, 22)) { var go = ask.go; if (back == "players") GoBack(); else ClosePause(); go(); }
     }
     void Settings() {
-        var r = Sheet("SETTINGS", 520, 420); float y = r.y + 72;
+        var r = Sheet("SETTINGS", 520, 564); float y = r.y + 72;
         PlayerCtl.sens = Slider(r, ref y, "Mouse speed", PlayerCtl.sens, .2f, 8, .1f, v => v.ToString("0.0"));
         PlayerCtl.FOV = Slider(r, ref y, "How wide you see", PlayerCtl.FOV, 65, 110, 1, v => v.ToString("0") + "\u00b0");
         AudioListener.volume = vol = Slider(r, ref y, "Volume", vol, 0, 1, .05f, v => v < .01f ? "off" : Mathf.RoundToInt(v * 100) + "%");
+        Sfx.Effects = Slider(r, ref y, "Sound effects", Sfx.Effects, 0, 1, .05f, v => v < .01f ? "off" : Mathf.RoundToInt(v * 100) + "%"); Sfx.Music = Slider(r, ref y, "Dance music", Sfx.Music, 0, 1, .05f, v => v < .01f ? "off" : Mathf.RoundToInt(v * 100) + "%");
         Txt(new Rect(r.x + 30, y, 200, 44), "Full screen", 19, Color.white, TextAnchor.MiddleLeft);
         if (Btn(new Rect(r.xMax - 130, y, 100, 44), Screen.fullScreen ? "ON" : "OFF", Screen.fullScreen ? Go : Grey, 19)) { if (Screen.fullScreen) Screen.SetResolution(1280, 720, FullScreenMode.Windowed); else Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow); }
         Back(r);

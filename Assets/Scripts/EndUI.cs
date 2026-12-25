@@ -32,7 +32,8 @@ public partial class UI {
         var me = G.Me; float cx = W / 2, slide = 1 - Mathf.Pow(1 - Mathf.Clamp01((t - .2f) / .5f), 3); bool rep = Event.current.type == EventType.Repaint; var cam = PlayerCtl.I ? PlayerCtl.I.cam : null;
         var stars = Barnyard.Winners();
         if (rep && cam && yard && !WheelOpen) foreach (var p in G.players.Values) if (yard.Label(p.id, out var at)) { // names over heads
-            var s = cam.WorldToScreenPoint(at); if (s.z < .5f) continue; float k = Screen.height / H, x = s.x / k, y = H - s.y / k; int i = stars.IndexOf(p); Txt(new Rect(x - 110, y - 14, 220, 26), p.name, i == 0 ? 22 : i > 0 ? 18 : 14, p.id == G.myId ? Color.yellow : i >= 0 ? Color.white : Cream); if (i == 0) Txt(new Rect(x - 110, y - 34, 220, 20), "TOP SHEEP", 13, Color.yellow);
+            var s = cam.WorldToScreenPoint(at); if (s.z < .5f) continue; float k = Screen.height / H, x = s.x / k, y = H - s.y / k; int i = stars.IndexOf(p), fs = i == 0 ? 22 : i > 0 ? 18 : 14; float half = p.name.Length * fs * .31f + 4; if (x - half < 16 + 236 || x + half > W - 16 - 296) continue; // never half under a panel
+            if (i == 0) { half = Mathf.Max(half, 50) + 8; Round(new Rect(x - half, y - 31, half * 2, 46), new Color(Dark.r, Dark.g, Dark.b, .8f), 14); Txt(new Rect(x - 110, y - 31, 220, 20), "TOP SHEEP", 13, Color.yellow); } Txt(new Rect(x - 110, y - 14, 220, 26), p.name, fs, p.id == G.myId ? Color.yellow : i >= 0 ? Color.white : Cream);
         }
         Title(52, EndTitle, 60, EndColor); Round(new Rect(cx - 160, 98, 320, 32), new Color(Dark.r, Dark.g, Dark.b, .88f), 16); Txt(new Rect(0, 100, W, 28), Won ? "You are the least bad sheep" : MyPlace > 1 ? $"You came #{MyPlace} of {G.TeamCount}" : G.winner == Game.BOTS_WON ? "Every human got baa'd" : "Everyone is a kebab", 20, Cream);
         // left: your match, then the awards
@@ -44,11 +45,11 @@ public partial class UI {
         }
         var awards = new List<(string, string)>(); void Award(string n, System.Func<PlayerInfo, int> by) { var b = G.players.Values.OrderByDescending(by).ThenBy(p => p.bot).ThenBy(p => p.id).FirstOrDefault(); if (b != null && by(b) > 0) awards.Add((n, b.name + "  x" + by(b))); }
         Award("MOST BONKS", p => p.kills); Award("BED BULLY", p => p.beds); Award("MOST BAA'D", p => p.deaths);
-        if (awards.Count > 0) { Box(new Rect(lx, 368, L, 16 + awards.Count * 46), Panel); for (int i = 0; i < awards.Count; i++) if (t > 1.2f + i * .25f) { Txt(new Rect(lx + 16, 374 + i * 46, L - 30, 20), awards[i].Item1, 13, Color.yellow, TextAnchor.MiddleLeft); Txt(new Rect(lx + 16, 392 + i * 46, L - 30, 24), awards[i].Item2, 18, Color.white, TextAnchor.MiddleLeft); } }
+        if (awards.Count > 0 && t > 1.2f) { Box(new Rect(lx, 368, L, 16 + awards.Count * 46), Panel); for (int i = 0; i < awards.Count; i++) if (t > 1.2f + i * .25f) { Txt(new Rect(lx + 16, 374 + i * 46, L - 30, 20), awards[i].Item1, 13, Color.yellow, TextAnchor.MiddleLeft); Txt(new Rect(lx + 16, 392 + i * 46, L - 30, 24), awards[i].Item2, 18, Color.white, TextAnchor.MiddleLeft); } }
         // right: everyone
         const float R = 296; float rx = W - 16 - R + (1 - slide) * (R + 40); var list = G.players.Values.OrderBy(p => G.places[T(p)]).ThenBy(p => p.team).ThenByDescending(p => p.kills).Take(16).ToList();
         Box(new Rect(rx, 150, R, 44 + list.Count * 25), Panel); Mini(rx, 156, "SHEEP", "K", "D", "BED", Color.yellow);
-        for (int i = 0; i < list.Count; i++) { var p = list[i]; float y = 184 + i * 25; if (p.id == G.myId) Fill(new Rect(rx + 6, y, R - 12, 25), new Color(1, 1, 1, .15f)); Mini(rx, y, p.name, p.kills.ToString(), p.deaths.ToString(), p.beds.ToString(), Color.Lerp(G.TeamColors[T(p)], Color.white, .2f)); }
+        for (int i = 0; i < list.Count; i++) { var p = list[i]; float y = 184 + i * 25; if (p.id == G.myId) Fill(new Rect(rx + 6, y, R - 12, 25), new Color(1, 1, 1, .15f)); Mini(rx, y, p.name, p.kills.ToString(), p.deaths.ToString(), p.beds.ToString(), Color.Lerp(G.TeamColors[T(p)], Color.white, .35f)); }
         // bottom: go now, or it goes by itself
         float left = Mathf.Max(0, G.overEnds - Time.time), full = Mathf.Max(1, G.overEnds - G.overAt - SPLASH); bool voted = votedFor == G.overAt; var b0 = new Rect(cx - 170, 626, 340, 58);
         Txt(new Rect(cx - 220, 592, 440, 28), "Lobby in " + Mathf.CeilToInt(left), left < 5.5f ? 24 : 19, left < 5.5f ? Color.yellow : Color.white);

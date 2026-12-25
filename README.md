@@ -42,7 +42,7 @@ Everyone needs to be on the same Wi-Fi or home network. Guest, school and office
 4. The host presses **START THE VIOLENCE**.
 
 If the host has a newer version, your game updates itself when you join. If yours is the newer one, you host.
-Still stuck? Allow BaadWars in the host's firewall. It uses TCP 7787 and 7789, and UDP 7788.
+Still stuck? Allow BaadWars in the host's firewall. It uses TCP 7787 and 7789, and UDP 7787 and 7788.
 
 ## Controls
 
@@ -90,9 +90,17 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 | `Core.cs` | guns, shop prices, shared types |
 | `Game.cs` | rules, events, match flow (`BED_TOUGH`, `OVER_TIME`) |
 | `Bots.cs` | bots: each team's first one guards the bed |
-| `Maps.cs`, `Models.cs`, `Fx.cs` | islands, 3D models, effects and sounds |
+| `Maps.cs`, `Models.cs`, `Fx.cs` | islands, 3D models, effects |
+| `Audio.cs`, `AudioMix.cs`, `AudioSynth.cs` | playing sounds (`Sfx.Play("name", place)`), every sound's level and the mixer, the recipes that make the sounds and dance tunes |
 | `Skins.cs`, `Bodies.cs`, `WardrobeUI.cs` | clothes and hair, body shapes, the dress-up screen (add new items at the end of a list) |
 | `Emotes.cs`, `EmoteUI.cs` | emotes and their wheels |
 | `MainMenuUI.cs`, `MenuUI.cs`, `ShopUI.cs`, `EndUI.cs`, `Lobby.cs` | menus, shop, win screen, barnyard lobby and podium |
 | `Campaign.cs` | the second mode, not built yet; the file says how to add levels |
-| `Net.cs`, `Updates.cs` | playing over the network, looking for updates here |
+| `Net.cs`, `Sync.cs`, `Updates.cs` | playing over the network, where everybody is (30 times a second, smoothed), looking for updates here |
+| `Batch.cs`, `UICache.cs` | the two things that keep it fast, see below |
+| `PerfTest.cs` | `-testperf dir` measures every screen and map, `-testpix dir` takes the same pictures every time, `-testnet file seconds` logs how smoothly others move |
+
+**Keeping it fast:**
+- Models are built from many small shapes. `Batch.Weld` turns things that never move into one mesh, `Batch.Kit` does it for a model that exists many times, `Batch.Joint` for a moving limb. Put the `Own` marker on anything that moves or disappears by itself, or it gets welded to the ground.
+- Draw menus and HUD only with `Fill`, `Box`, `Txt`, `Lbl`, `Round`, `Img`, `Pic`, `Btn` and `Field`. The game keeps the finished picture of whatever didn't change; anything drawn directly with `GUI.` ends up underneath it.
+- New shaders live in `Assets/Shaders` and travel inside the update (Baad Wars > Pack shaders after a change). That works on Macs only. Windows uses the older, slower way of drawing unless the folder's files move to `Assets/Resources`, which makes everyone download the game again.

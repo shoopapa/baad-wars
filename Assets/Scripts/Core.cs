@@ -11,7 +11,7 @@ public enum Msg : byte {
     // client -> server
     Hello, State, Hit, HitBlock, HitBed, Place, Fire, Throw, Explode, Buy, Collect, Fell, Start, Shear, Teleported, PickMap, PickTeam, Skin, Emote, End, Kick, Ready,
     // server -> client
-    Welcome, Player, Left, PhaseSet, Team, BlockSet, BedHp, Feed, Knock, Respawn, Drop, DropGone, Hurt, Banner, Countdown, Kicked, Notice, Readies
+    Welcome, Player, Left, PhaseSet, Team, BlockSet, BedHp, Feed, Knock, Respawn, Drop, DropGone, Hurt, Banner, Countdown, Kicked, Notice, Readies, Link
 }
 
 public enum Mode { Battle, Campaign } // Campaign is only a socket so far, see Campaign.cs
@@ -27,6 +27,7 @@ public class PlayerInfo {
     // movement state, synced ~30Hz
     public Vector3 pos; public float yaw, pitch; public Item held; public bool grappling, scoped; public int emote = -1; public float emoteAt; public Vector3 hook;
     public Avatar3D avatar;                // body in the world; null for the local player
+    public readonly Track net = new Track(); // the way they went lately, as told over the network. Empty for whoever this machine moves itself
     public bool Invuln => Time.time < invulnUntil;
 }
 public class TeamInfo { public bool bed = true; public int bedHp = 100; public int sharp, armor, forge, boots, wool; } // upgrade levels
@@ -133,16 +134,36 @@ public static class G {
     public static Material Mat(Color c, float emit = 0) {
         if (mats.TryGetValue((c, emit), out var m) && m) return m;
         if (!opaque) opaque = Resources.Load<Shader>("Goofy");
-        m = new Material(opaque) { color = c, enableInstancing = true }; m.SetFloat("_Emit", emit); mats[(c, emit)] = m; return m;
+        m = new Material(opaque) { color = c, enableInstancing = true }; m.SetFloat("_Emit", emit); mats[(c, emit)] = m; tints[m] = (c, emit); return m;
+    }
+    static readonly Dictionary<Material, (Color c, float emit)> tints = new Dictionary<Material, (Color, float)>(); static bool packed; static Material paint, layer, snow;
+    /// The colour behind a material from Mat, to paint on a mesh instead.
+    public static bool Tint(Material m, out Color c, out float emit) { bool ok = tints.TryGetValue(m, out var t); c = t.c; emit = t.emit; return ok; }
+    /// One material for all painted meshes, one that shows a finished picture of the interface, one for snow. Null where this app can't have them (Windows, for now): do it the old way then.
+    public static Material Paint { get { Unpack(); return paint; } } public static Material Layer { get { Unpack(); return layer; } } public static Material Snow { get { Unpack(); return snow; } }
+    static void Unpack() {
+        if (packed) return; packed = true; if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-plain") >= 0) return;
+        try {
+            paint = Resources.Load<Material>("GoofyPaint"); layer = Resources.Load<Material>("UILayer"); snow = Resources.Load<Material>("SnowFade"); if (paint && layer || SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Metal) return;
+            FromPack();
+            if (paint && !paint.shader.isSupported) paint = null; if (layer && !layer.shader.isSupported) layer = null; if (snow && !snow.shader.isSupported) snow = null;
+        } catch (System.Exception e) { Debug.LogWarning("No shader pack: " + e.Message); paint = layer = snow = null; }
+    }
+    static void FromPack() { // looked up by name: every app has this part of Unity, but asking for it in the project settings would make everyone download the game again
+        var t = System.Type.GetType("UnityEngine.AssetBundle, UnityEngine.AssetBundleModule"); if (t == null) return; var b = t.GetMethod("LoadFromMemory", new[] { typeof(byte[]) }).Invoke(null, new object[] { System.Convert.FromBase64String(ShaderPack.Mac) }); if (b == null) return;
+        Material Get(string n) => t.GetMethod("LoadAsset", new[] { typeof(string), typeof(System.Type) }).Invoke(b, new object[] { n, typeof(Material) }) as Material; paint = Get("GoofyPaint"); layer = Get("UILayer"); snow = Get("SnowFade"); t.GetMethod("Unload", new[] { typeof(bool) }).Invoke(b, new object[] { false });
     }
     /// New (uncached) transparent material; set .color alpha to fade.
     public static Material FadeMat(Color c) { if (!fade) fade = Resources.Load<Shader>("GoofyFade"); return new Material(fade) { color = c }; }
     /// Primitive helper. collider=false strips the collider. local position/scale/euler relative to parent.
     public static GameObject Prim(PrimitiveType t, Transform parent, Vector3 pos, Vector3 scale, Color c, bool collider = true, Vector3 euler = default, float emit = 0) {
-        var o = GameObject.CreatePrimitive(t); o.transform.SetParent(parent, false); o.transform.localPosition = pos; o.transform.localScale = scale; o.transform.localEulerAngles = euler;
-        o.GetComponent<Renderer>().sharedMaterial = Mat(c, emit);
-        if (!collider) Object.DestroyImmediate(o.GetComponent<Collider>()); return o;
+        GameObject o; if (collider) o = GameObject.CreatePrimitive(t); else { o = new GameObject(primNames[(int)t]); o.AddComponent<MeshFilter>().sharedMesh = PrimMesh(t); o.AddComponent<MeshRenderer>(); }
+        o.transform.SetParent(parent, false); o.transform.localPosition = pos; o.transform.localScale = scale; o.transform.localEulerAngles = euler;
+        o.GetComponent<MeshRenderer>().sharedMaterial = Mat(c, emit); return o;
     }
+    static readonly Mesh[] prims = new Mesh[6]; static readonly string[] primNames = { "Sphere", "Capsule", "Cylinder", "Cube", "Plane", "Quad" };
+    public static Mesh PrimMesh(PrimitiveType t) { ref var m = ref prims[(int)t]; if (!m) { var tmp = GameObject.CreatePrimitive(t); m = tmp.GetComponent<MeshFilter>().sharedMesh; Object.DestroyImmediate(tmp); } return m; }
+    public static bool IsPrimMesh(Mesh m) => System.Array.IndexOf(prims, m) >= 0;
     public static Vector3Int ToCell(Vector3 w) => new Vector3Int(Mathf.FloorToInt(w.x / CELL), Mathf.FloorToInt(w.y / CELL), Mathf.FloorToInt(w.z / CELL));
     public static Vector3 CellCenter(Vector3Int c) => ((Vector3)c + Vector3.one * .5f) * CELL;
 }

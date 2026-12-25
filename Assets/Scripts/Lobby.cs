@@ -41,18 +41,18 @@ public class Barnyard : MonoBehaviour {
         foreach (int s in new[] { -1, 1 }) Box(V(s * 7.9f, 2.6f, 2.6f), V(.2f, 5.2f, .2f), Wood);
         for (int k = 0; k < 2; k++) for (int i = 0; i <= 16; i++) { float u = i / 8f - 1, zz = k == 0 ? 2.6f : -5.3f; Models.Ball(set, V(u * 7.9f, 5 + u * u * 1.1f - 1.1f, zz), Vector3.one * .2f, Skin.Hues[i % 6], false, default, 1); if (i < 16) Box(V((u + .0625f) * 7.9f, 5.08f + u * u * 1.1f - 1.1f, zz), V(1, .03f, .03f), Dark); }
         // windmill
-        Box(V(17, 5, -16), V(1.3f, 10, 1.3f), White, V(0, 20, 0)); blades = Models.Root("Blades", set).transform; blades.localPosition = V(17, 10, -15); for (int i = 0; i < 6; i++) { var b = G.Prim(PrimitiveType.Cube, blades, Quaternion.Euler(0, 0, i * 60) * V(0, 2.1f, 0), V(.9f, 3.6f, .1f), i % 2 == 0 ? Red : White, false); b.transform.localEulerAngles = V(0, 0, i * 60); } Models.Ball(blades, Vector3.zero, Vector3.one * .8f, Hay);
-        for (int i = 0; i < 6; i++) { var g = Models.Sheep(set).transform; float a = R(0, 1); g.localPosition = V((i % 2 == 0 ? -1 : 1) * R(11, 20), 0, R(-9, 3)); g.localEulerAngles = V(0, R(0, 360), 0); grazers.Add(g); }
-        BuildPodium(); foreach (var c in set.GetComponentsInChildren<Collider>()) Destroy(c);
+        Box(V(17, 5, -16), V(1.3f, 10, 1.3f), White, V(0, 20, 0)); blades = Models.Root("Blades", set).transform; blades.gameObject.AddComponent<Own>(); blades.localPosition = V(17, 10, -15); for (int i = 0; i < 6; i++) { var b = G.Prim(PrimitiveType.Cube, blades, Quaternion.Euler(0, 0, i * 60) * V(0, 2.1f, 0), V(.9f, 3.6f, .1f), i % 2 == 0 ? Red : White, false); b.transform.localEulerAngles = V(0, 0, i * 60); } Models.Ball(blades, Vector3.zero, Vector3.one * .8f, Hay); Batch.Weld(blades);
+        for (int i = 0; i < 6; i++) { var g = Models.Sheep(set).transform; g.gameObject.AddComponent<Own>(); float a = R(0, 1); g.localPosition = V((i % 2 == 0 ? -1 : 1) * R(11, 20), 0, R(-9, 3)); g.localEulerAngles = V(0, R(0, 360), 0); grazers.Add(g); }
+        BuildPodium(); foreach (var c in set.GetComponentsInChildren<Collider>()) DestroyImmediate(c); Batch.Weld(set);
     }
     // ---------- the winners' podium ----------
     Transform podium; readonly Transform[] steps = new Transform[3]; readonly List<(Transform t, Vector3 at, float speed)> confetti = new List<(Transform, Vector3, float)>(); float nextPop; bool party;
     static readonly float[] StepH = { .95f, .6f, .35f }; static readonly Color[] Medal = { new Color(1f, .8f, .2f), new Color(.8f, .84f, .9f), new Color(.82f, .52f, .28f) };
     void BuildPodium() {
-        podium = Models.Root("Podium", set).transform;
+        podium = Models.Root("Podium", set).transform; podium.gameObject.AddComponent<Own>();
         for (int i = 0; i < 3; i++) { // painted crates, tallest for the top sheep
             var s = steps[i] = Models.Root("Step", podium).transform; float h = StepH[i]; G.Prim(PrimitiveType.Cube, s, V(0, h / 2, 0), V(1.6f, h, 1.5f), Color.Lerp(Wood, White, .25f), false); G.Prim(PrimitiveType.Cube, s, V(0, h - .05f, 0), V(1.7f, .12f, 1.6f), Medal[i], false, default, .15f);
-            var t = Models.Root("No", s).AddComponent<TextMesh>(); t.transform.localPosition = V(0, h * .45f, .77f); t.transform.localEulerAngles = V(0, 180, 0); t.font = font; t.GetComponent<MeshRenderer>().sharedMaterial = font.material; t.text = (i + 1).ToString(); t.fontSize = 60; t.fontStyle = FontStyle.Bold; t.characterSize = .04f + h * .04f; t.anchor = TextAnchor.MiddleCenter; t.color = Medal[i];
+            var t = Models.Root("No", s).AddComponent<TextMesh>(); t.transform.localPosition = V(0, h * .45f, .77f); t.transform.localEulerAngles = V(0, 180, 0); t.font = font; t.GetComponent<MeshRenderer>().sharedMaterial = font.material; t.text = (i + 1).ToString(); t.fontSize = 60; t.fontStyle = FontStyle.Bold; t.characterSize = .04f + h * .04f; t.anchor = TextAnchor.MiddleCenter; t.color = Medal[i]; Batch.Weld(s);
         }
         var rnd = new System.Random(3); float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
         for (int i = 0; i < 90; i++) confetti.Add((G.Prim(PrimitiveType.Cube, podium, Vector3.zero, V(.13f, .015f, .08f), Skin.Hues[i % 6], false, default, .35f).transform, V(R(-6, 6), R(0, 1), R(-3, 4.5f)), R(.1f, .2f)));

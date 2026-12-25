@@ -45,7 +45,7 @@ public class PlayerCtl : MonoBehaviour {
     void OnDestroy() { if (self) Destroy(self.gameObject); if (rope) Destroy(rope.gameObject); if (I == this) I = null; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
 
     // ---------- public API ----------
-    public bool HandsShown => vmRoot.gameObject.activeSelf;
+    public bool HandsShown => vmRoot.gameObject.activeSelf; public void HideHands(bool h) => vmRoot.localScale = h ? Vector3.zero : Vector3.one; // for photos
     public void Teleport(Vector3 p) {
         Drop(); transform.position = p; rb.position = p;
         if (!rb.isKinematic) rb.linearVelocity = Vector3.zero;
@@ -117,7 +117,7 @@ public class PlayerCtl : MonoBehaviour {
     Transform self; Emoter selfEmote; string selfKey; float bodyYaw; int emoteHp; public bool BodyShown => self && self.gameObject.activeSelf; public float BodyYaw => BodyShown ? bodyYaw : yaw;
     void ThirdPerson(PlayerInfo me) {
         bool on = alive && G.phase == Phase.Playing && me != null && me.emote >= 0; if (!on) { if (BodyShown) { selfEmote.End(); self.gameObject.SetActive(false); vmRoot.gameObject.SetActive(alive); equipAt = Time.time; } return; }
-        string key = me.skin + me.team; if (!self || selfKey != key) { if (self) Destroy(self.gameObject); self = new GameObject("Self").transform; var d = Doll.Make(Models.Root("Vis", self).transform, G.TeamColors[Mathf.Clamp(me.team, 0, 3)], me.id, me.skin); selfEmote = new Emoter(d); selfKey = key; foreach (var t in self.GetComponentsInChildren<Transform>()) t.gameObject.layer = 2; self.gameObject.SetActive(false); }
+        string key = me.skin + me.team; if (!self || selfKey != key) { if (self) Destroy(self.gameObject); self = new GameObject("Self").transform; var d = Doll.Make(Models.Root("Vis", self).transform, G.TeamColors[Mathf.Clamp(me.team, 0, 3)], me.id, me.skin, true); selfEmote = new Emoter(d); selfKey = key; foreach (var t in self.GetComponentsInChildren<Transform>()) t.gameObject.layer = 2; self.gameObject.SetActive(false); }
         if (!BodyShown) { bodyYaw = yaw; self.gameObject.SetActive(true); vmRoot.gameObject.SetActive(false); }
         self.SetPositionAndRotation(transform.position, Quaternion.Euler(0, bodyYaw, 0)); selfEmote.Tick(me.emote, me.emoteAt);
         var q = Quaternion.Euler(Mathf.Clamp(pitch + 8, -35, 80), yaw, 0); var from = transform.position + Vector3.up * 1.35f; var back = q * Vector3.back; float far = Physics.SphereCast(from, .2f, back, out var h, 4, MASK, QueryTriggerInteraction.Ignore) ? Mathf.Max(h.distance, .6f) : 4; cam.transform.SetPositionAndRotation(from + back * far, q);
@@ -145,7 +145,7 @@ public class PlayerCtl : MonoBehaviour {
     public void Cycle(int d) {
         var l = Watchable(); if (l.Count == 0) { Watch(null); return; }
         int at = l.FindIndex(p => p.id == watchId); if (at >= 0) at = (at + d + l.Count) % l.Count; else { at = l.FindIndex(p => p.id > watchId); if (at < 0) at = 0; } // they're gone: whoever comes after them
-        if (watching != null && l.Count > 1) Sfx.Play2D("click", .4f); Watch(l[at]);
+        if (watching != null && l.Count > 1) Sfx.Play2D("swish"); Watch(l[at]);
     }
     void Watch(PlayerInfo p) {
         if (p == watching) return; if (watching != null && watching.avatar) watching.avatar.Hide(false);
@@ -171,6 +171,7 @@ public class PlayerCtl : MonoBehaviour {
         cam.transform.position = c + new Vector3(Mathf.Cos(a) * r, r * .65f + 6, Mathf.Sin(a) * r);
         cam.transform.LookAt(c); cam.fieldOfView = 65;
     }
+    public bool Grounded => grounded;
     float HSpeed() { var v = rb.linearVelocity; v.y = 0; return v.magnitude; }
 
     // ---------- movement ----------
@@ -191,7 +192,7 @@ public class PlayerCtl : MonoBehaviour {
 
         if (jumpHeld && now - lastGround < .1f && now > lastJump + .2f) {
             v.y = Mathf.Max(v.y, 0) + JUMP * Mathf.Sqrt(boots); // no friction on this tick, so bhop keeps speed
-            v.y = Mathf.Min(v.y, JUMP * 1.4f); lastJump = now; lastGround = -9; grounded = false; Sfx.Play2D("jump", .35f, Random.Range(.95f, 1.1f));
+            v.y = Mathf.Min(v.y, JUMP * 1.4f); lastJump = now; lastGround = -9; grounded = false; Sfx.Play2D("jump");
         }
         if (grounded && !grappling && now > slideUntil) {
             var flat = Vector3.ProjectOnPlane(v, groundN); float sp = flat.magnitude;
@@ -224,8 +225,8 @@ public class PlayerCtl : MonoBehaviour {
         if (grappling && !hold) Drop();
         if (down && !grappling && me.items[(int)Item.Grapple] > 0 && Time.time > nextGrapple) {
             if (Physics.Raycast(cam.transform.position, cam.transform.forward, out var h, 45, MASK, QueryTriggerInteraction.Ignore)) {
-                hook = h.point; grappling = true; ropeLen = h.distance + .5f; Sfx.Play2D("grapple", .7f);
-            } else { nextGrapple = Time.time + .25f; Sfx.Play2D("click", .4f); }
+                hook = h.point; grappling = true; ropeLen = h.distance + .5f; Sfx.Play2D("grapple");
+            } else { nextGrapple = Time.time + .25f; Sfx.Play2D("nope"); }
         }
     }
     void Drop() { if (grappling) nextGrapple = Time.time + .3f; grappling = false; }
@@ -236,7 +237,7 @@ public class PlayerCtl : MonoBehaviour {
     void Select(Item i) {
         if (i == held) return;
         held = i; if (G.Gun(i) != null) lastGun = i; reloading = false; reloadFrac = 0; scoped = false; charging = false; sprayIdx = 0; equipAt = Time.time;
-        nextFire[(int)i] = Mathf.Max(nextFire[(int)i], Time.time + .3f); Sfx.Play2D("click", .4f);
+        nextFire[(int)i] = Mathf.Max(nextFire[(int)i], Time.time + .3f); Sfx.Play2D("equip");
     }
     void SelectInput(PlayerInfo me) {
         // Fixed slots: 1 melee, 2 gun (again to cycle the ones you own), 3-7 utility
@@ -259,14 +260,14 @@ public class PlayerCtl : MonoBehaviour {
         if (g != null) {
             if (Input.GetKeyDown(KeyCode.R)) StartReload(g);
             if (reloading || now < nextFire[hi]) return;
-            if (mags[hi] <= 0) { if (down) Sfx.Play2D("click"); if (hold || now > lastShot + .4f) StartReload(g); return; }
+            if (mags[hi] <= 0) { if (down) Sfx.Play2D("dry"); if (hold || now > lastShot + .4f) StartReload(g); return; }
             if (g.auto ? hold : down) FireGun(g);
         } else if (held == Item.Bat) { if (hold && now >= nextFire[hi]) { nextFire[hi] = now + G.MeleeOf(G.Me).rate; Swing(); } }
         else if (held == Item.Wool) { if (hold && now >= nextFire[hi]) { nextFire[hi] = now + .15f; PlaceWool(); } }
         else {
-            if (down && now >= nextFire[hi]) { charging = true; chargeStart = now; Sfx.Play2D("click", .6f, 1.3f); }
+            if (down && now >= nextFire[hi]) { charging = true; chargeStart = now; Sfx.Play2D("charge"); }
             if (charging && !Input.GetMouseButton(0)) {
-                charging = false; nextFire[hi] = now + .6f; swingAt = now;
+                charging = false; nextFire[hi] = now + .6f; swingAt = now; Sfx.Play2D("throw");
                 float power = Mathf.Lerp(.6f, 1.05f, (now - chargeStart) / .5f);
                 Net.ToServer(Msg.Throw, hi, cam.transform.position + cam.transform.forward * .4f, cam.transform.forward * 22 * power + Vector3.up * 1.5f + rb.linearVelocity * .5f);
             }
@@ -274,7 +275,7 @@ public class PlayerCtl : MonoBehaviour {
     }
     void StartReload(GunStats g) {
         if (reloading || mags[(int)held] >= g.mag) return;
-        reloading = true; reloadStart = Time.time; scoped = false; Sfx.Play2D("reload", .7f);
+        reloading = true; reloadStart = Time.time; scoped = false; Sfx.Play2D("reload");
     }
     void UpdateReload() {
         var g = G.Gun(held); if (!reloading || g == null) { reloadFrac = 0; return; }
@@ -326,18 +327,18 @@ public class PlayerCtl : MonoBehaviour {
     void HitPlayer(int id, float dmg, bool head, Vector3 dir) {
         Net.ToServer(Msg.Hit, id, dmg, head, (int)held, dir);
         var me = G.Me; if (me != null && G.players.TryGetValue(id, out var t) && t.team == me.team) return;
-        hitmarkerUntil = Time.time + .2f; hitmarkerHead = head; Sfx.Play2D(head ? "headshot" : "hit", .8f);
+        hitmarkerUntil = Time.time + .2f; hitmarkerHead = head; Sfx.Play2D(head ? "headshot" : "hit");
     }
     void HitBed(int team, float dmg) {
         var me = G.Me; if (me == null || me.team == team) return;
-        Net.ToServer(Msg.HitBed, team, dmg); hitmarkerUntil = Time.time + .2f; hitmarkerHead = false; Sfx.Play2D("hit", .6f, .8f);
+        Net.ToServer(Msg.HitBed, team, dmg); hitmarkerUntil = Time.time + .2f; hitmarkerHead = false; Sfx.Play2D("hitbed");
     }
     void Swing() {
-        swingAt = Time.time; var mt = G.MeleeOf(G.Me); Vector3 f = cam.transform.forward; Sfx.Play2D("bat", .7f, Random.Range(.9f, 1.1f)); Net.ToServer(Msg.Fire, (int)Item.Bat, cam.transform.position, cam.transform.position + f * 2);
+        swingAt = Time.time; var mt = G.MeleeOf(G.Me); Vector3 f = cam.transform.forward; Sfx.Play2D("bat"); Net.ToServer(Msg.Fire, (int)Item.Bat, cam.transform.position, cam.transform.position + f * 2);
         if (!Physics.SphereCast(cam.transform.position - f * .3f, .3f, f, out var h, 3, MASK, QueryTriggerInteraction.Ignore)) return;
         punchTarget.x += 1.2f; lastShot = Time.time;
         var av = h.collider.GetComponentInParent<Avatar3D>(); if (av) { HitPlayer(av.id, mt.dmg, false, f); return; }
-        var bt = h.collider.GetComponentInParent<BlockTag>(); if (bt) { Net.ToServer(Msg.HitBlock, bt.cell, 1f); Fx.Puff(h.point, Color.white, 5); Sfx.Play2D("hit", .5f, .7f); return; }
+        var bt = h.collider.GetComponentInParent<BlockTag>(); if (bt) { Net.ToServer(Msg.HitBlock, bt.cell, 1f); Fx.Puff(h.point, Color.white, 5); Sfx.Play2D("hitwool"); return; }
         var bed = h.collider.GetComponentInParent<BedTag>(); if (bed) { HitBed(bed.team, mt.bed); return; }
         var sheep = h.collider.GetComponentInParent<SheepMob>(); if (sheep) { sheep.Whack(f * 16 + Vector3.up * 8); Net.ToServer(Msg.Shear); return; }
         if (h.rigidbody && !h.rigidbody.isKinematic) h.rigidbody.AddForceAtPosition(f * 12, h.point, ForceMode.Impulse);
@@ -362,7 +363,7 @@ public class PlayerCtl : MonoBehaviour {
     }
     void TryPlace(Vector3Int c) {
         if (HasBlock(c) || InBody(c)) return;
-        Net.ToServer(Msg.Place, c); swingAt = Time.time; Sfx.Play2D("place", .5f, Random.Range(.9f, 1.1f));
+        Net.ToServer(Msg.Place, c); swingAt = Time.time; Sfx.Play2D("place");
     }
 
     // ---------- viewmodel ----------
@@ -372,6 +373,7 @@ public class PlayerCtl : MonoBehaviour {
             if (vm) Destroy(vm);
             vm = Models.Weapon(item, vmRoot, vt); vmItem = item; vmTier = vt;
             if (vm) foreach (var c in vm.GetComponentsInChildren<Collider>()) { c.enabled = false; Destroy(c); }
+            if (vm && item == Item.Wool) vm.transform.localScale = Vector3.one * .62f; else if (vm && item == Item.SheepBomb) { vm.transform.localScale = Vector3.one * .42f; vm.transform.localEulerAngles = new Vector3(0, -115, 0); } else if (vm && item == Item.Pearl) vm.transform.localScale = Vector3.one * .75f; // so they don't hide the view
         }
         if (vm && vm.activeSelf == scoped) vm.SetActive(!scoped);
         float dt = Time.deltaTime; bobT += dt * 11 * sp;

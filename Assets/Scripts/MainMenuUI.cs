@@ -23,7 +23,7 @@ public partial class UI {
 
     void Menu() {
         float slide = 1 - Mathf.Pow(1 - Mathf.Clamp01((Time.unscaledTime - menuAt) / .3f), 3);
-        if (menu != "main") Fill(new Rect(0, 0, W, H), new Color(.05f, .03f, .1f, .76f * slide));
+        if (menu != "main") Fill(new Rect(0, 0, W, H), new Color(.05f, .03f, .1f, .87f * slide));
         switch (menu) { case "modes": PickMode(slide); break; case "battle": BattlePage(); break; case "campaign": CampaignPage(); break; default: Front(slide); break; }
         if (menu != "main" && menu != "battle") Txt(new Rect(0, 600, W, 34), Net.status, 20, Color.yellow);
         Txt(new Rect(W - 412, 692, 400, 22), "v" + (Loader.Dev ? "dev" : Loader.Version.ToString()), 14, Color.white, TextAnchor.MiddleRight); UpdateLine();
@@ -32,7 +32,7 @@ public partial class UI {
     /// Solid on the left, clear on the right. One stretched picture: strips side by side leave gaps on sharp screens.
     void Shade(Rect r, Color c) {
         if (!fade) { fade = new Texture2D(256, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave }; for (int i = 0; i < 256; i++) fade.SetPixel(i, 0, new Color(1, 1, 1, Mathf.SmoothStep(1, 0, i / 255f))); fade.Apply(); }
-        var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, fade); GUI.color = o;
+        Img(r, fade, c);
     }
     void Front(float slide) {
         Shade(new Rect(0, 0, 620, H), new Color(.05f, .03f, .1f, .82f)); // a dark side for the buttons to sit on
@@ -50,7 +50,7 @@ public partial class UI {
         BackBtn(); Title(82, "PICK YOUR TROUBLE", 52, Pink); float w = Mathf.Min(420, (W - 100) / 2), gap = 32, x0 = W / 2 - (Modes.Length * w + (Modes.Length - 1) * gap) / 2;
         for (int i = 0; i < Modes.Length; i++) {
             var m = Modes[i]; bool soon = m.mode == Mode.Campaign && !Campaign.Ready; var r = new Rect(x0 + i * (w + gap), 160 + (1 - slide) * 40, w, 420); bool over = GUI.enabled && r.Contains(Event.current.mousePosition); if (over) { r.y -= 6; Fill(new Rect(r.x - 5, r.y - 5, r.width + 10, r.height + 10), Color.yellow); }
-            Box(r, m.color); Fill(new Rect(r.x + 4, r.y + 270, w - 8, 146), new Color(Dark.r, Dark.g, Dark.b, .82f)); if (Ok(art[i])) GUI.DrawTexture(new Rect(r.x + w / 2 - 135, r.y + 4, 270, 266), art[i], ScaleMode.ScaleToFit, true, 0, soon ? new Color(.1f, .1f, .18f, .85f) : Color.white, 0, 0);
+            Box(r, m.color); Fill(new Rect(r.x + 4, r.y + 270, w - 8, 146), new Color(Dark.r, Dark.g, Dark.b, .82f)); if (Ok(art[i])) Img(new Rect(r.x + w / 2 - 135, r.y + 4, 270, 266), art[i], soon ? new Color(.1f, .1f, .18f, .85f) : Color.white, ScaleMode.ScaleToFit);
             Txt(new Rect(r.x, r.y + 280, w, 50), m.name, 38, Color.white); Txt(new Rect(r.x + 24, r.y + 330, w - 48, 46), m.blurb, 17, Cream); Txt(new Rect(r.x, r.y + 382, w, 24), m.players, 14, Color.yellow);
             if (soon) { Tilt(new Vector2(r.x + w / 2, r.y + 140), -9); Fill(new Rect(r.x + w / 2 - 130, r.y + 116, 260, 50), Color.yellow); Txt(new Rect(r.x + w / 2 - 130, r.y + 116, 260, 50), "COMING SOON", 28, Color.white); GUI.matrix = baseM; }
             if (GUI.Button(r, GUIContent.none, GUIStyle.none)) Go2(m.mode == Mode.Battle ? "battle" : "campaign");

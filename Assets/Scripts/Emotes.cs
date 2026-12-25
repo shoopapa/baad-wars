@@ -40,17 +40,17 @@ public static class Emotes {
         new[] {
             new Emote { name = "Oi Oi", len = 2.6f, sfx = "baa", snap = .5f, pose = (d, t) => { Arms(d, V(0, 0, -18), V(0, 0, 148 + 26 * S(t * 5))); Body(d, V(0, Hop(t * 2.5f) * .05f, 0), V(0, 0, 6)); Head(d, -8, 0, -12 + 5 * S(t * 5)); Legs(d, 0, 0, 5); } },
             new Emote { name = "Gun Show", len = 3.2f, snap = .3f, pose = (d, t) => { float p = Mathf.Abs(S(t * 1.6f)); bool other = Mathf.Repeat(t * 1.6f, 2) > 1; Arms(d, V(0, 0, -95 - 60 * (other ? p : .2f)), V(0, 0, 95 + 60 * (other ? .2f : p))); Legs(d, 0, 0, 16); Body(d, Vector3.zero, V(-9, 0, (other ? 8 : -8) * p)); Squash(d, 1 - .07f * p); Head(d, 4, (other ? -42 : 42) * p, 0); } },
-            new Emote { name = "Backflip", len = 1.35f, sfx = "jump", snap = .52f, pose = (d, t) => { float crouch = t < .25f ? S(t / .25f) : t > 1.05f ? S(Mathf.Clamp01((t - 1.05f) / .3f)) : 0, f = Mathf.InverseLerp(.22f, 1.05f, t); Arms(d, V(-170 * S(f), 0, -20), V(-170 * S(f), 0, 20)); Legs(d, -62 * S(f), -62 * S(f), 6); Body(d, V(0, -.12f * crouch, 0), V(16 * crouch, 0, 0)); Flip(d, -360 * Mathf.SmoothStep(0, 1, f), 1.55f * S(f)); } },
+            new Emote { name = "Backflip", len = 1.35f, sfx = "flip", snap = .52f, pose = (d, t) => { float crouch = t < .25f ? S(t / .25f) : t > 1.05f ? S(Mathf.Clamp01((t - 1.05f) / .3f)) : 0, f = Mathf.InverseLerp(.22f, 1.05f, t); Arms(d, V(-170 * S(f), 0, -20), V(-170 * S(f), 0, 20)); Legs(d, -62 * S(f), -62 * S(f), 6); Body(d, V(0, -.12f * crouch, 0), V(16 * crouch, 0, 0)); Flip(d, -360 * Mathf.SmoothStep(0, 1, f), 1.55f * S(f)); } },
             new Emote { name = "Slow Clap", len = 4.2f, snap = .55f, pose = (d, t) => { float sp = t < 2.4f ? 1.25f : 5, c = Mathf.Abs(S(t * sp)); Arms(d, V(-78, -4 + 46 * (1 - c) - 24, 0), V(-78, 4 - 46 * (1 - c) + 24, 0)); Legs(d, 0, 0, 5); Body(d, Vector3.zero, V(5 * c, 0, 0)); Head(d, 14 * c, 0, 7); } },
             new Emote { name = "Baa-ha-ha", len = 3.2f, sfx = "laugh", snap = .4f, pose = (d, t) => { float h = Mathf.Abs(S(t * 5.5f)), lean = S(t * .62f); Arms(d, V(-58, 44, 0), V(-58, -44, 0)); Legs(d, -30 * Mathf.Max(0, S(t * 5)), 0, 6); Body(d, V(0, h * .06f, 0), V(-20 * lean + 6 * h, 0, 5 * S(t * 3))); Head(d, -28 * lean - 10 * h, 0, 12 * S(t * 2.5f)); } },
             new Emote { name = "Ugly Cry", len = 4.2f, sfx = "cry", prop = "tears", snap = .6f, pose = (d, t) => { float h = Mathf.Abs(S(t * 3)); Arms(d, V(-136, 24, 0) + V(8 * h, 0, 0), V(-136, -24, 0) + V(8 * h, 0, 0)); Legs(d, 0, 0, -4); Body(d, V(0, -.05f * h, 0), V(17 + 6 * h, 0, 0)); Head(d, 20 + 10 * h, 14 * S(t * 1.4f), 0); } },
         },
         new[] {
             new Emote { name = "Yeehaw", song = 6, prop = "lasso", snap = .3f, pose = (d, t) => { float b = t * 2.3f; Arms(d, V(-62, 28, 0), V(-168 + 16 * S(b * 2), 0, 14 + 16 * C(b * 2))); Legs(d, 26 * S(b), 26 * S(b + .35f), 17); Body(d, V(0, Hop(b) * .19f, 0), V(9 + 9 * S(b), 0, 0)); Head(d, -8, 0, 8 * S(b)); Turn(d, S(t * .5f) * 28); } },
-            new Emote { name = "Baacopter", song = 7, sfx = "jump", snap = .5f, pose = (d, t) => { float up = Ease(.2f, 1.2f, t), y = t * 380 + up * t * 420; Arms(d, V(0, 0, -92), V(0, 0, 92)); Legs(d, 22 * S(t * 3) * up, -22 * S(t * 3) * up, 12 * up); Turn(d, y, up * (.75f + .18f * S(t * .9f))); Head(d, -14, 0, 0); } },
+            new Emote { name = "Baacopter", song = 7, sfx = "flip", snap = .5f, pose = (d, t) => { float up = Ease(.2f, 1.2f, t), y = t * 380 + up * t * 420; Arms(d, V(0, 0, -92), V(0, 0, 92)); Legs(d, 22 * S(t * 3) * up, -22 * S(t * 3) * up, 12 * up); Turn(d, y, up * (.75f + .18f * S(t * .9f))); Head(d, -14, 0, 0); } },
             new Emote { name = "Headspin", song = 5, snap = 1f, pose = (d, t) => { float k = Ease(0, .5f, t); d.vis.localRotation = Quaternion.Euler(0, t * 540 * k, 0) * Quaternion.Euler(180 * k, 0, 0); d.vis.localPosition = V(0, 1.8f * k, 0); Arms(d, V(0, 0, -96 * k), V(0, 0, 96 * k)); Legs(d, 42 * S(t * 2), -42 * S(t * 2), 26 * k); } },
             new Emote { name = "Nap Time", sfx = "snore", prop = "zzz", snap = 1.6f, pose = (d, t) => { float k = Ease(0, .7f, t); d.vis.localRotation = Quaternion.Euler(-86 * k, 0, 0); d.vis.localPosition = V(0, .36f * k, -.75f * k); Arms(d, V(-34, 36, 0) * k, V(-150 * k, 0, 24)); Legs(d, 0, -34 * k, 5); Squash(d, 1 - .05f * (1 + S(t * .8f)) * k); Head(d, 6 * S(t * .8f), 20 * k, 0); } },
-            new Emote { name = "Free Range", song = 3, sfx = "baa", snap = .3f, pose = (d, t) => { // thinks it is a chicken
+            new Emote { name = "Free Range", song = 3, sfx = "cluck", snap = .3f, pose = (d, t) => { // thinks it is a chicken
                 float b = t * 2.6f, peck = Mathf.Pow(Mathf.Max(0, S(b / 2)), 4), flap = Mathf.Abs(S(b * 2)); Arms(d, V(28, 0, -38 - 58 * flap), V(28, 0, 38 + 58 * flap)); Legs(d, -52 * Mathf.Max(0, S(b)), -52 * Mathf.Max(0, -S(b))); Body(d, V(0, 0, .12f * S(b * 2)), V(20 + 22 * peck, 0, 0)); Head(d, -10 + 46 * peck, 26 * S(b / 4), 0); Turn(d, S(t * .7f) * 50); } },
             new Emote { name = "Timber!", len = 3.6f, sfx = "timber", snap = .62f, pose = (d, t) => { float k = t < .9f ? Mathf.Pow(Mathf.Clamp01((t - .25f) / .65f), 2.4f) : t < 2.5f ? 1 - .06f * Mathf.Abs(S((t - .9f) * 4)) * Mathf.Exp(-(t - .9f) * 4) : 1 - Ease(2.5f, 3.4f, t); d.vis.localRotation = Quaternion.Euler(88 * k, 0, 0); d.vis.localPosition = V(0, .34f * k, 0); Arms(d, V(0, 0, -6 - 50 * k), V(0, 0, 6 + 50 * k)); Legs(d, 0, 0, 8 * k); Head(d, 0, 0, t < .5f ? 8 * S(t * 6) : 0); } },
         },
@@ -66,19 +66,16 @@ public static class Emotes {
 
 /// Runs emotes on one sheep: pose, music and props.
 public class Emoter {
-    readonly Doll d; int cur = -1; float at; AudioSource music; Transform prop; readonly List<Transform> bits = new List<Transform>();
+    readonly Doll d; int cur = -1; float at; Transform prop; readonly List<Transform> bits = new List<Transform>();
     public Emoter(Doll doll) { d = doll; }
     /// Call after the normal animation. Returns true while an emote is in charge of the pose.
     public bool Tick(int id, float since, bool sound = true) {
         var e = Emotes.Get(id); if (e != null && e.len > 0 && Time.time - since > e.len) e = null; if (e == null) { End(); return false; }
-        if (id != cur || since != at) { End(); cur = id; at = since; if (sound && e.sfx != null) Sfx.Play(e.sfx, d.vis.position + Vector3.up, .8f); if (sound && e.song >= 0) Music(e.song); Props(e.prop); }
+        if (id != cur || since != at) { End(); cur = id; at = since; if (sound && e.sfx != null) Sfx.Play(e.sfx, d.vis.position + Vector3.up, .8f); Props(e.prop); }
+        if (sound && e.song >= 0) Sfx.Song(this, e.song, d.vis.position, Time.time - since);
         d.Rest(); e.pose(d, Time.time - since); Animate(e.prop, Time.time - since); return true;
     }
-    public void End() { if (cur < 0) return; cur = -1; d.Rest(); if (music) music.Stop(); if (prop) UnityEngine.Object.Destroy(prop.gameObject); prop = null; bits.Clear(); }
-    void Music(int song) {
-        if (!music) { music = d.vis.gameObject.AddComponent<AudioSource>(); music.loop = true; music.spatialBlend = 1; music.rolloffMode = AudioRolloffMode.Linear; music.minDistance = 4; music.maxDistance = 32; music.dopplerLevel = 0; music.volume = .45f; }
-        music.clip = Sfx.Clip("song" + song); if (music.clip) music.Play();
-    }
+    public void End() { if (cur < 0) return; cur = -1; d.Rest(); if (prop) UnityEngine.Object.Destroy(prop.gameObject); prop = null; bits.Clear(); }
     void Props(string kind) {
         if (kind == null) return; prop = Models.Root("Prop", d.vis.parent ? d.vis.parent : d.vis).transform; prop.localPosition = d.vis.localPosition; int layer = d.vis.gameObject.layer;
         GameObject Bit(PrimitiveType t, float s, Color c, float emit = 0) { var o = G.Prim(t, prop, Vector3.zero, Vector3.one * s, c, false, default, emit); bits.Add(o.transform); return o; }

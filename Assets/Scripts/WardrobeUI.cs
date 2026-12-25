@@ -37,7 +37,7 @@ public partial class UI {
     void BoothUpdate() { // called every frame
         if (dressing && G.phase != Phase.Menu && G.phase != Phase.Lobby) CloseWardrobe();
         if (dressing && Input.GetKeyDown(KeyCode.Escape)) CloseWardrobe();
-        bool show = dressing;
+        bool show = dressing; if (PlayerCtl.I && PlayerCtl.I.cam) { var c = PlayerCtl.I.cam; if (show && c.cullingMask != 0) { worldMask = c.cullingMask; c.cullingMask = 0; } else if (!show && c.cullingMask == 0) c.cullingMask = worldMask; } // the wardrobe covers the whole screen, no need to draw the world behind it
         if (stage && stage.gameObject.activeSelf != show) stage.gameObject.SetActive(show);
         if (G.phase == Phase.Playing && PlayerCtl.I && PlayerCtl.I.watching is PlayerInfo w && !Face(w.skin, T(w))) { if (faces.Count > 40) { foreach (var f in faces.Values) if (f) { f.Release(); Destroy(f); } faces.Clear(); } faces[(w.skin ?? Skin.None, T(w))] = Snap(w.skin, G.TeamColors[T(w)], new Vector3(0, 1.55f, 0), .55f, 16, 96); }
         if (dressing) for (int n = 0; n < Skin.SLOTS * 32; n++) { int s = (tab + n / 32) % Skin.SLOTS, i = n % 32; if (i < Skin.Wear[s].Length && !Thumb(s, i)) { var f = Frames[s]; thumbs[(s, i)] = Snap(Skin.With(Skin.None, s, i, 0), Dummy, new Vector3(0, f.y, 0), f.half, f.turn, 160); break; } }
@@ -53,15 +53,15 @@ public partial class UI {
         for (int i = 0; i < 2; i++) doll.pupils[i].localPosition = doll.rest[i] + new Vector3(Mathf.Sin(t * 2.3f + i) * .03f, Mathf.Cos(t * 3.1f) * .025f - up * .03f, 0);
         Shoot(live, new Vector3(0, -900 + 1.17f, 0), 1.36f, lit, 7);
     }
-    float turnNow;
+    float turnNow; int worldMask = -1;
     void LiveSheep(Rect r) { // drag it to spin it
-        var e = Event.current; if (Ok(live) && e.type == EventType.Repaint) GUI.DrawTexture(r, live, ScaleMode.ScaleToFit);
+        var e = Event.current; if (Ok(live)) Img(r, live, Color.white, ScaleMode.ScaleToFit);
         if (r.Contains(e.mousePosition) && e.type == EventType.MouseDrag) { spin -= e.delta.x * .8f; spinAt = Time.unscaledTime; e.Use(); }
     }
 
     // ---------- the screen ----------
     void Wardrobe() {
-        Backdrop(); Title(48, "THE WARDROBE", 56, Pink); float x0 = W / 2 - 460; string s = MySkin;
+        Backdrop(); Title(48, "OUTFITS", 56, Pink); float x0 = W / 2 - 460; string s = MySkin;
         Box(new Rect(x0, 100, 326, 470), Panel); LiveSheep(new Rect(x0 + 6, 100, 314, 448)); Txt(new Rect(x0, 540, 326, 24), Praise[praise], 15, Cream);
         if (G.phase == Phase.Menu) for (int i = 0; i < 4; i++) { var d = new Rect(x0 + 14, 114 + i * 34, 28, 28); if (dollTeam == i) Fill(new Rect(d.x - 3, d.y - 3, 34, 34), Color.white); Box(d, G.TeamColors[i], 3); if (GUI.Button(d, GUIContent.none, GUIStyle.none)) dollTeam = i; }
         if (Btn(new Rect(x0, 584, 158, 44), "RANDOM", new Color(.6f, .4f, .9f), 21)) { SetSkin(Skin.Random()); spin = 0; }
@@ -70,12 +70,13 @@ public partial class UI {
 
         float x = x0 + 344; const float g = 7; int have = Skin.Wear[tab].Length, cols = have > 20 ? 6 : 5, rows = (have + cols - 1) / cols; float w = (574 - g * (cols - 1)) / cols, h = Mathf.Min(106, (486 - g * (rows - 1)) / rows), pic = h - 24; // fits up to 36, the most a slot can hold
         Box(new Rect(x - 10, 142, 594, 558), Panel);
-        for (int i = 0; i < Skin.SLOTS; i++) { int s1 = TabOrder[i]; var r = new Rect(x - 8 + i * 65.8f, 100, 61, 38); if (tab == s1) Fill(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), Color.yellow); if (Btn(r, SlotNames[s1], tab == s1 ? Pink : new Color(.4f, .36f, .58f), 11)) { tab = s1; spin = 0; } }
+        float tx = x - 8; for (int i = 0; i < Skin.SLOTS; i++) { int s1 = TabOrder[i]; var r = new Rect(tx, 100, 22 + SlotNames[s1].Length * 8, 38); tx += r.width + 4.8f; // as wide as its word
+            if (tab == s1) Fill(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), Color.yellow); if (Btn(r, SlotNames[s1], tab == s1 ? Pink : new Color(.4f, .36f, .58f), 11)) { tab = s1; spin = 0; } }
         int cur = Skin.Item(s, tab), col = Skin.Col(s, tab); var list = Skin.Wear[tab];
         for (int i = 0; i < list.Length; i++) {
             var r = new Rect(x + i % cols * (w + g), 152 + i / cols * (h + g), w, h); bool on = i == cur, hover = r.Contains(Event.current.mousePosition);
             if (on) Fill(new Rect(r.x - 3, r.y - 3, w + 6, h + 6), Color.yellow); Box(r, on ? new Color(.62f, .4f, .72f) : hover ? new Color(.42f, .4f, .62f) : new Color(.3f, .28f, .44f), 3);
-            var th = Thumb(tab, i); if (th) GUI.DrawTexture(new Rect(r.x + (w - pic) / 2, r.y + 3, pic, pic), th, ScaleMode.ScaleToFit); Txt(new Rect(r.x, r.y + h - 22, w, 20), list[i].name, w < 100 ? 11 : 12, Color.white);
+            var th = Thumb(tab, i); Img(new Rect(r.x + (w - pic) / 2, r.y + 3, pic, pic), th, Color.white, ScaleMode.ScaleToFit); Txt(new Rect(r.x, r.y + h - 22, w, 20), list[i].name, w < 100 ? 11 : 12, Color.white);
             if (GUI.Button(r, GUIContent.none, GUIStyle.none)) SetSkin(Skin.With(s, tab, i, on ? col : 0));
         }
         if (tab == (int)global::Slot.Body) { Txt(new Rect(x, 652, 574, 30), "All bodies are the same size to shoot at", 17, Color.white, TextAnchor.MiddleLeft); return; }

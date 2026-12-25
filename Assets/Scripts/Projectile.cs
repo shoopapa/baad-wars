@@ -59,7 +59,7 @@ public class Projectile : MonoBehaviour {
     void SheepBrain(float age) {
         if (Time.time >= nextBaa) {
             float k = Mathf.Clamp01(age / 4f);
-            Sfx.Play("baa", transform.position, .8f, 1f + k * .8f); nextBaa = Time.time + Mathf.Lerp(.9f, .15f, k);
+            Sfx.Play("fuse", transform.position, 1, 1f + k * .5f); nextBaa = Time.time + Mathf.Lerp(.9f, .15f, k);
         }
         PlayerInfo best = null; float bd = 1e9f; int team = G.players.TryGetValue(ownerId, out var own) ? own.team : -1;
         foreach (var p in G.players.Values) {

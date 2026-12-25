@@ -320,7 +320,8 @@ public class Doll {
     public float headY = 1.46f;
     public void Rest() { vis.localPosition = wob.localPosition = Vector3.zero; vis.localRotation = wob.localRotation = Quaternion.identity; wob.localScale = Vector3.one; head.localPosition = new Vector3(0, headY, 0); }
     static Transform Pivot(Transform p, string n, Vector3 pos) { var o = Models.Root(n, p); o.transform.localPosition = pos; return o.transform; }
-    public static Doll Make(Transform vis, Color c, int id, string skin) {
+    /// scarf: a neckerchief and armbands in the team's colour over the outfit, so you can tell sides apart in a match.
+    public static Doll Make(Transform vis, Color c, int id, string skin, bool scarf = false) {
         var x = new Doll { vis = vis }; var d = Color.Lerp(c, Color.black, .35f); var pale = Color.Lerp(c, Color.white, .55f);
         var wob = x.wob = Pivot(vis, "Wobble", Vector3.zero);
         var balls = new[] { Models.Ball(wob, new Vector3(0, .8f, 0), new Vector3(.8f, 1.15f, .72f), c), Models.Ball(wob, new Vector3(0, .7f, .12f), new Vector3(.58f, .75f, .55f), pale) };
@@ -336,12 +337,13 @@ public class Doll {
         Transform Pin(Transform b) => Pivot(b, "Pin", Vector3.zero);
         var k = new Dress { wob = Pin(wob), head = Pin(head), hat = Pin(hat), armL = Pin(x.armL), armR = Pin(x.armR), legL = Pin(x.legL), legR = Pin(x.legR) };
         for (int s = 0; s < Skin.SLOTS; s++) { k.col = Skin.Col(skin, s); try { Skin.Wear[s][Skin.Item(skin, s)].build(k); } catch (Exception e) { Debug.LogException(e); } }
-        foreach (var pin in new[] { k.wob, k.head, k.hat, k.armL, k.armR, k.legL, k.legR }) Dress.Merge(pin);
+        if (scarf) Models.Scarf(k.wob, k.armL, k.armR, c);
         int bt = Skin.Item(skin, (int)Slot.Body); if (bt > 0) { // bend body and clothes together, then move the limbs to match
-            var s = Shape.All[bt]; var torso = Pivot(wob, "Torso", Vector3.zero); foreach (var b in balls) b.transform.SetParent(torso, false); Dress.Merge(torso); s.Warp(torso); s.Warp(k.wob);
+            var s = Shape.All[bt]; var torso = Pivot(wob, "Torso", Vector3.zero); foreach (var b in balls) b.transform.SetParent(torso, false); Dress.Merge(torso); Dress.Merge(k.wob); s.Warp(torso); s.Warp(k.wob);
             foreach (int i in new[] { -1, 1 }) { var a = i < 0 ? x.armL : x.armR; a.localPosition = new Vector3(i * .36f * s.armX, s.Y(1.02f), 0); a.localScale = new Vector3(s.armT, s.armL, s.armT); var l = i < 0 ? x.legL : x.legR; l.localPosition = new Vector3(i * .17f * Mathf.Lerp(1, s.w[0], .6f), .35f * s.leg, 0); l.localScale = new Vector3(s.legT, s.leg, s.legT); }
             x.headY = s.Y(1.46f); head.localPosition = new Vector3(0, x.headY, 0); head.localScale = Vector3.one * s.head;
         }
+        foreach (var l in new[] { x.legL, x.legR, x.armL, x.armR }) Batch.Joint(l, vis); Batch.Joint(head, vis, x.pupils); Batch.Joint(wob, vis, x.legL, x.legR, x.armL, x.armR); foreach (var q in x.pupils) Batch.Single(q); // body and clothes: one piece per moving part
         return x;
     }
 }

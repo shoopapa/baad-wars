@@ -15,21 +15,21 @@ public partial class UI {
         if (!WheelOpen) { if (CanEmote && !dressing && Input.GetKeyDown(KeyCode.T)) OpenWheel(false); else return; }
         // pictures: you, in your outfit, mid-move. One a frame
         string key = MySkin + T(G.Me); if (posesFor != key) { foreach (var r in poses.Values) if (r) { r.Release(); Destroy(r); } poses.Clear(); posesFor = key; }
-        for (int n = 0; n < Emotes.Count; n++) { int i = (wheel * 6 + n) % Emotes.Count; if (poses.TryGetValue(i, out var r) && Ok(r)) continue; var e = Emotes.Get(i); poses[i] = Snap(mine, G.TeamColors[T(G.Me)], new Vector3(0, 1.05f, 0), 1.2f, 20, 150, d => e.pose(d, e.snap)); break; }
+        for (int n = 0; n < Emotes.Count; n++) { int i = (wheel * 6 + n) % Emotes.Count; if (poses.TryGetValue(i, out var r) && Ok(r)) continue; var e = Emotes.Get(i); poses[i] = Snap(mine, G.TeamColors[T(G.Me)], new Vector3(0, 1.05f, 0), 1.2f, 20, 150, d => { e.pose(d, e.snap); Bounds b = default; foreach (var q in d.vis.GetComponentsInChildren<Renderer>()) if (b.size == Vector3.zero) b = q.bounds; else b.Encapsulate(q.bounds); float off = b.center.y + 950 - 1.05f; if (Mathf.Abs(off) > .35f) d.vis.position -= Vector3.up * off; }); /* some jump right out of the picture */ break; }
 
         if (Input.mouseScrollDelta.y != 0) Flip(Input.mouseScrollDelta.y < 0 ? 1 : -1); if (Input.GetKeyDown(KeyCode.Q)) Flip(-1); if (Input.GetKeyDown(KeyCode.E)) Flip(1);
         if (Cursor.lockState == CursorLockMode.Locked) drag = Vector2.ClampMagnitude(drag + new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 14, 150);
         else { float k = Screen.height / H; drag = new Vector2(Input.mousePosition.x - Screen.width / 2f, Input.mousePosition.y - Screen.height / 2f) / k; }
-        int was = pick; pick = drag.magnitude < 45 ? -1 : Mathf.FloorToInt(Mathf.Repeat(Mathf.Atan2(drag.x, drag.y) * Mathf.Rad2Deg + 30, 360) / 60); if (pick != was && pick >= 0) Sfx.Play2D("click", .3f, 1.2f);
+        int was = pick; pick = drag.magnitude < 45 ? -1 : Mathf.FloorToInt(Mathf.Repeat(Mathf.Atan2(drag.x, drag.y) * Mathf.Rad2Deg + 30, 360) / 60); if (pick != was && pick >= 0) Sfx.Play2D("hover");
         if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1)) { WheelOpen = false; return; }
         if (wheelClick ? Input.GetMouseButtonDown(0) : Input.GetKeyUp(KeyCode.T) || Input.GetMouseButtonDown(0)) { WheelOpen = false; if (pick >= 0) Emotes.Play(wheel * 6 + pick); }
     }
-    void Flip(int d) { wheel = (wheel + d + Emotes.Wheels.Length) % Emotes.Wheels.Length; Sfx.Play2D("click", .4f, .8f); }
+    void Flip(int d) { wheel = (wheel + d + Emotes.Wheels.Length) % Emotes.Wheels.Length; Sfx.Play2D("swish"); }
     void DrawWheel() {
         if (!WheelOpen || Event.current.type != EventType.Repaint) return; float cx = W / 2, cy = H / 2; Fill(new Rect(0, 0, W, H), new Color(.05f, .03f, .1f, .72f)); var list = Emotes.Wheels[wheel];
         for (int i = 0; i < list.Length; i++) {
             float a = i * 60 * Mathf.Deg2Rad; bool on = i == pick; float s = on ? 152 : 130; var c = new Vector2(cx + Mathf.Sin(a) * 205, cy - Mathf.Cos(a) * 205); var r = new Rect(c.x - s / 2, c.y - s / 2, s, s);
-            Round(new Rect(r.x - 4, r.y - 4, s + 8, s + 8), on ? Color.yellow : Dark, s); Round(r, on ? Pink : Panel, s); if (poses.TryGetValue(wheel * 6 + i, out var t) && Ok(t)) GUI.DrawTexture(new Rect(r.x + 10, r.y + 4, s - 20, s - 20), t, ScaleMode.ScaleToFit); Txt(new Rect(r.x - 20, r.yMax - 32, s + 40, 26), list[i].name, on ? 19 : 16, on ? Color.yellow : Color.white);
+            Round(new Rect(r.x - 4, r.y - 4, s + 8, s + 8), on ? Color.yellow : Dark, s); Round(r, on ? Pink : Panel, s); if (poses.TryGetValue(wheel * 6 + i, out var t) && Ok(t)) Img(new Rect(r.x + 10, r.y + 4, s - 20, s - 20), t, Color.white, ScaleMode.ScaleToFit); Txt(new Rect(r.x - 20, r.yMax - 32, s + 40, 26), list[i].name, on ? 19 : 16, on ? Color.yellow : Color.white);
         }
         Round(new Rect(cx - 72, cy - 72, 144, 144), Dark, 144); Round(new Rect(cx - 67, cy - 67, 134, 134), Panel, 134); Txt(new Rect(cx - 70, cy - 32, 140, 30), Emotes.WheelNames[wheel], 19, Color.yellow); Txt(new Rect(cx - 62, cy - 2, 124, 34), "scroll or Q / E\nfor more", 12, Cream);
         for (int i = 0; i < Emotes.Wheels.Length; i++) Round(new Rect(cx - Emotes.Wheels.Length * 9 + i * 18 + 4, cy + 38, 10, 10), i == wheel ? Pink : Grey, 10);
@@ -54,11 +54,11 @@ public partial class UI {
             var r = new Rect(x0, 60 + i * 76, L, 68); bool sel = G.mapIndex == i; if (sel) Fill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Color.yellow); Box(r, MapCols[i % MapCols.Length]);
             Txt(new Rect(r.x + 6, r.y + 5, L - 12, 24), G.MapNames[i], 17, Color.white); Txt(new Rect(r.x + 6, r.y + 27, L - 12, 18), MapBlurbs[i % MapBlurbs.Length], 12, Cream); Txt(new Rect(r.x + 6, r.y + 45, L - 12, 18), G.MapTeams[i] + " TEAMS", 12, Color.yellow); if (Net.isHost && GUI.Button(r, GUIContent.none, GUIStyle.none)) Net.ToServer(Msg.PickMap, i);
         }
-        var c = new Rect(x0, 372, L, 246); Box(c, Panel); Txt(new Rect(c.x, c.y + 6, L, 24), "HOW TO BAA", 17, Color.yellow); Txt(new Rect(c.x + 14, c.y + 34, L - 22, 210), "WASD run, Space jump\nLeft click shoot / bonk\nRight click scope\nQ grappling hook\nR reload\n1 bat, 2 gun, 3-7 items\nB shop, T emotes\nTab scores, Esc menu\n\nBreak beds. Protect yours.", 14, Color.white, TextAnchor.UpperLeft);
+        var c = new Rect(x0, 372, L, 246); Box(c, Panel); Txt(new Rect(c.x, c.y + 6, L, 24), "HOW TO BAA", 17, Color.yellow); Txt(new Rect(c.x + 14, c.y + 34, L - 22, 210), "WASD run, Space jump\nLeft click shoot, bonk, build\nRight click or Q grapple\n(or scope, with a Sniper)\nR reload\n1 bat, 2 gun, 3-7 items\nB shop, T emotes\nTab scores, Esc menu\n\nBreak beds. Protect yours.", 14, Color.white, TextAnchor.UpperLeft);
         // bottom: buttons
         float cx = W / 2, bx = Mathf.Max(cx - 265, 16), count = G.startAt - Time.time; bool going = G.startAt > 0;
-        if (Net.isHost) { if (Btn(new Rect(bx, 640, 300, 64), going ? "WAIT, STOP" : "START THE VIOLENCE", going ? Bad : Go, 24)) Net.ToServer(Msg.Start, false); } else { Box(new Rect(bx, 640, 300, 64), Panel); Txt(new Rect(bx, 640, 300, 64), going ? "HERE WE GO" : "Waiting for the host", 19, Cream); }
-        if (Btn(new Rect(bx + 310, 640, 110, 64), "DRESS UP", new Color(.6f, .4f, .9f), 17)) { OpenWardrobe(); return; }
+        if (Net.isHost) { if (Btn(new Rect(bx, 640, 300, 64), going ? "WAIT, STOP" : "START THE VIOLENCE", going ? Bad : Go, 22)) Net.ToServer(Msg.Start, false); } else { Box(new Rect(bx, 640, 300, 64), Panel); Txt(new Rect(bx, 640, 300, 64), going ? "HERE WE GO" : "Waiting for the host", 19, Cream); }
+        if (Btn(new Rect(bx + 310, 640, 110, 64), "OUTFITS", new Color(.6f, .4f, .9f), 17)) { OpenWardrobe(); return; }
         if (Btn(new Rect(bx + 430, 640, 100, 64), "EMOTE\n(hold T)", new Color(.95f, .6f, .2f), 16)) OpenWheel(true);
         if (Btn(new Rect(W - 212, 664, 90, 40), "MENU", Lilac, 17)) OpenPause(); if (Btn(new Rect(W - 116, 664, 100, 40), "LEAVE", Bad, 17)) { AskLeave(); return; }
         Txt(new Rect(0, 606, W, 28), Net.status, 16, Color.yellow); if (going) { Title(210, count > .5f ? Mathf.CeilToInt(count - .5f).ToString() : "BAA!", 150, Color.yellow); }

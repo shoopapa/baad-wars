@@ -15,14 +15,15 @@ public static class Maps {
         var o = new GameObject(n); o.transform.SetParent(root, false); o.transform.localPosition = p; o.transform.localEulerAngles = euler; return o.transform;
     }
 
-    public static MapInfo Build(int index) {
+    /// skyOnly: just the light and the colours, for the menu and the lobby, where the map itself is never in view.
+    public static MapInfo Build(int index, bool skyOnly = false) {
         style = Mathf.Clamp(index, 0, 3); // 0 meadow, 1 docks, 2 breakfast, 3 snow (two teams)
         rng = new System.Random(1337 + style * 77); avoid.Clear();
         if (root) Object.Destroy(root.gameObject);
         root = new GameObject("Map " + G.MapNames[style]).transform;
         info = new MapInfo { name = G.MapNames[style], root = root, voidY = style == 1 ? -9f : -25f, gravity = style == 2 ? -11f : -22f };
         SheepMob.floorY = info.voidY;
-        Atmosphere();
+        Atmosphere(); if (skyOnly) return info;
         if (style == 3) { Versus(); return info; }
         for (int t = 0; t < 4; t++) Base(t, 46);
         Centre();
@@ -54,7 +55,7 @@ public static class Maps {
     }
     static GameObject MeshObj(string name, Vector3 pos, List<Vector3> v, List<int> t0, List<int> t1, Color c0, Color c1, Vector3 euler = default) {
         var m = new Mesh { name = name }; m.SetVertices(v); m.subMeshCount = t1 == null ? 1 : 2; m.SetTriangles(t0, 0); if (t1 != null) m.SetTriangles(t1, 1);
-        m.RecalculateNormals(); m.RecalculateBounds();
+        m.RecalculateNormals(); m.RecalculateBounds(); Batch.Bin(root).Add(m);
         var o = Group(name, pos, euler).gameObject; o.AddComponent<MeshFilter>().sharedMesh = m;
         o.AddComponent<MeshRenderer>().sharedMaterials = t1 == null ? new[] { G.Mat(c0) } : new[] { G.Mat(c0), G.Mat(c1) };
         o.AddComponent<MeshCollider>().sharedMesh = m; return o;
@@ -95,6 +96,12 @@ public static class Maps {
     static void Pad(Vector3 p, float r, Color rim, Color mid) { // purely visual, so the ground stays flat
         G.Prim(PrimitiveType.Cylinder, root, p, new Vector3(r * 2, .03f, r * 2), rim, false);
         G.Prim(PrimitiveType.Cylinder, root, p, new Vector3(r * 1.5f, .05f, r * 1.5f), mid, false, default, .3f);
+    }
+
+    static readonly Color Slate = new Color(.2f, .19f, .26f), Slate2 = new Color(.31f, .3f, .39f);
+    /// Where money comes out of the ground: always dark, so whatever lies on it stands out.
+    static void Mine(Vector3 p, float r, bool diamond) {
+        G.Prim(PrimitiveType.Cylinder, root, p, new Vector3(r * 2, .03f, r * 2), Slate, false); G.Prim(PrimitiveType.Cylinder, root, p, new Vector3(r * 1.6f, .05f, r * 1.6f), Slate2, false); Models.Ore(root, p, r * 1.02f, diamond);
     }
 
     // ---------- platforms ----------
@@ -142,7 +149,7 @@ public static class Maps {
         info.spawn[t] = c; info.bed[t] = c + d * 7; info.gen[t] = c + r * 6.5f; info.shop[t] = c - r * 6.5f;
         avoid.Add(info.spawn[t]); avoid.Add(info.bed[t]); avoid.Add(info.gen[t]); avoid.Add(info.shop[t]);
         info.nodes.Add(c - d * 8); info.nodes.Add(c + d * 3.5f); info.nodes.Add(c - d * 3 + r * 3); info.nodes.Add(c - d * 3 - r * 3);
-        Pad(info.gen[t], 1.6f, Dark, C(.8f, .8f, .85f)); Pad(info.spawn[t], 1.5f, White, tc); Pad(info.shop[t], 1.7f, tc, Wood2); Pad(info.bed[t], 2f, tc, White);
+        Mine(info.gen[t], 1.7f, false); Pad(info.spawn[t], 1.5f, White, tc); Pad(info.shop[t], 1.7f, tc, Wood2); Pad(info.bed[t], 2f, tc, White);
         for (int s = -1; s <= 1; s += 2) {
             var g = Group("Flag", c - d * 7 + r * s * 6, Yaw(d) + new Vector3(0, 0, s * 5));
             G.Prim(PrimitiveType.Cylinder, g, Vector3.up * 2.5f, new Vector3(.2f, 2.5f, .2f), White);
@@ -197,8 +204,8 @@ public static class Maps {
             G.Prim(PrimitiveType.Cube, root, Quaternion.Euler(0, 22.5f, 0) * new Vector3(0, -.4f, 20.5f), new Vector3(2.2f, .8f, 9), Dark, true, new Vector3(0, 22.5f, 0));
         }
         for (int s = -1; s <= 1; s += 2) {
-            var dp = c + new Vector3(6.5f * s, 0, 6.5f * s); info.diamonds.Add(dp); info.nodes.Add(dp); Pad(dp, 1.5f, Dark, G.ResColors[2]);
-            var k = c + new Vector3(6.5f * s, 0, -6.5f * s); Crate(k, 1.8f, Pink); Crate(k + new Vector3(1.9f, 0, .4f), 1.3f, G.ResColors[1]); Crate(k + new Vector3(-.3f, 0, 2f), 1.4f, G.ResColors[2]);
+            var dp = c + new Vector3(6.5f * s, 0, 6.5f * s); info.diamonds.Add(dp); info.nodes.Add(dp); Mine(dp, 1.5f, true);
+            var k = c + new Vector3(6.5f * s, 0, -6.5f * s); Crate(k, 1.8f, Pink); Crate(k + new Vector3(1.9f, 0, .4f), 1.3f, G.ResColors[1]); Crate(k + new Vector3(-.3f, 0, 2f), 1.4f, C(.55f, .35f, .85f));
         }
         for (int i = 0; i < 4; i++) {
             var d = Quaternion.Euler(0, i * 90, 0) * Vector3.forward; info.nodes.Add(c + d * 10.5f);
@@ -232,7 +239,7 @@ public static class Maps {
     static void Diagonal(int i) {
         var c = DiagPos(i); var o = new Vector3(c.x, 0, c.z).normalized; var r = new Vector3(o.z, 0, -o.x);
         if (style == 0) Island(c, 6, C(.55f, .86f, .4f), Rock, 700 + i, 8); else if (style == 1) Pier(c, 5.3f); else Toast(c, 5.2f, 45 + F(-8, 8));
-        info.diamonds.Add(c); Pad(c, 1.4f, Dark, G.ResColors[2]); avoid.Add(c);
+        info.diamonds.Add(c); Mine(c, 1.4f, true); avoid.Add(c);
         info.nodes.Add(c + r * 3.2f); info.nodes.Add(c - r * 3.2f); info.nodes.Add(c + o * 3);
         Crate(c - o * 2.7f + r * 2.7f, 1.5f, G.TeamColors[i]); Crate(c - o * 2.7f - r * 2.7f, 1.3f, Pink);
     }
@@ -316,14 +323,14 @@ public static class Maps {
         for (int i = 0; i < 26; i++) { float h = F(4.5f, 13.5f), a = i * 137.5f * Mathf.Deg2Rad, r = Mathf.Lerp(3.9f, .5f, (h - 4.5f) / 9.6f); G.Prim(PrimitiveType.Sphere, tree, new Vector3(Mathf.Cos(a) * r, h, Mathf.Sin(a) * r), Vector3.one * .55f, G.TeamColors[i % 4], false, default, .8f); }
         for (int i = 0; i < 2; i++) G.Prim(PrimitiveType.Cube, tree, Vector3.up * 16.2f, new Vector3(1.7f, 1.7f, .5f), Gold, true, new Vector3(0, 0, i * 45), 1f);
         for (int s = -1; s <= 1; s += 2) { // everything is mirrored through the centre, so both sides are equal
-            var dp = c + new Vector3(s * 7f, 0, 0); info.diamonds.Add(dp); info.nodes.Add(dp); Pad(dp, 1.5f, Ice, G.ResColors[2]); avoid.Add(dp);
+            var dp = c + new Vector3(s * 7f, 0, 0); info.diamonds.Add(dp); info.nodes.Add(dp); Mine(dp, 1.5f, true); avoid.Add(dp);
             info.nodes.Add(c + new Vector3(0, 0, s * 8.6f)); avoid.Add(c + new Vector3(0, 0, s * 6));
             G.Prim(PrimitiveType.Cube, root, c + new Vector3(0, .9f, s * 6f), new Vector3(5f, 1.9f, .8f), Ice, true, new Vector3(0, s * 6, 0)); G.Prim(PrimitiveType.Cube, root, c + new Vector3(0, 1.9f, s * 6f), new Vector3(5.3f, .3f, 1.1f), Snow, false, new Vector3(0, s * 6, 0));
             Crate(c + new Vector3(s * 5f, 0, s * 5.2f), 1.8f, Gold); Crate(c + new Vector3(-s * 5.4f, 0, s * 4.8f), 1.4f, White);
             // main lane
             Stone(new Vector3(s * .8f, .9f, s * 18.6f), 2.4f, Vector3.forward); Floaty(new Vector3(-s * 2.5f, F(13, 15), s * 19), Vector3.right, true);
             // flank island
-            var f = new Vector3(s * 25, 1.2f, 0); Island(f, 6.5f, Snow, Ice, 910 + s, 9); info.diamonds.Add(f); Pad(f, 1.4f, Ice, G.ResColors[2]); avoid.Add(f);
+            var f = new Vector3(s * 25, 1.2f, 0); Island(f, 6.5f, Snow, Ice, 910 + s, 9); info.diamonds.Add(f); Mine(f, 1.4f, true); avoid.Add(f);
             info.nodes.Add(f + new Vector3(0, 0, 3.6f)); info.nodes.Add(f + new Vector3(0, 0, -3.6f)); info.nodes.Add(f + new Vector3(s * 3.4f, 0, 0));
             Crate(f + new Vector3(-s * 3.2f, 0, 2.6f), 1.5f, Gold); Crate(f + new Vector3(-s * 3.2f, 0, -2.6f), 1.5f, White); Floaty(new Vector3(s * 16.5f, F(11, 13), 0), Vector3.forward, false);
             for (int z = -1; z <= 1; z += 2) { Stone(new Vector3(s * 12.2f, .4f, z * 21.5f), 2f, Vector3.right); Stone(new Vector3(s * 18, .8f, z * 12.8f), 2f, Vector3.right); Floaty(new Vector3(s * 17, F(11, 14), z * 18), Vector3.right, false); }
@@ -351,16 +358,16 @@ public static class Maps {
         G.Prim(PrimitiveType.Cylinder, root, p + Vector3.up * size * .53f, new Vector3(size * .24f, size * .07f, size * .24f), Gold);
     }
     static void SantaHat(Transform s) {
-        var red = new Color(.85f, .15f, .18f); var g = new GameObject("Hat").transform; g.SetParent(s, false); g.localPosition = new Vector3(0, 1f, .48f); g.localEulerAngles = new Vector3(-8, 0, 14);
-        G.Prim(PrimitiveType.Cylinder, g, Vector3.zero, new Vector3(.42f, .05f, .42f), White, false); G.Prim(PrimitiveType.Capsule, g, Vector3.up * .15f, new Vector3(.3f, .2f, .3f), red, false); G.Prim(PrimitiveType.Capsule, g, new Vector3(.07f, .33f, 0), new Vector3(.16f, .15f, .16f), red, false, new Vector3(0, 0, -35)); G.Prim(PrimitiveType.Sphere, g, new Vector3(.17f, .42f, 0), Vector3.one * .15f, White, false);
+        var red = new Color(.85f, .15f, .18f); var g = new GameObject("Hat").transform; g.SetParent(s, false); g.localPosition = new Vector3(0, 1f, .48f); g.localEulerAngles = new Vector3(-8, 0, 14); if (Batch.Have("SantaHat", g)) return;
+        G.Prim(PrimitiveType.Cylinder, g, Vector3.zero, new Vector3(.42f, .05f, .42f), White, false); G.Prim(PrimitiveType.Capsule, g, Vector3.up * .15f, new Vector3(.3f, .2f, .3f), red, false); G.Prim(PrimitiveType.Capsule, g, new Vector3(.07f, .33f, 0), new Vector3(.16f, .15f, .16f), red, false, new Vector3(0, 0, -35)); G.Prim(PrimitiveType.Sphere, g, new Vector3(.17f, .42f, 0), Vector3.one * .15f, White, false); Batch.Kit("SantaHat", g);
     }
     static void Snowfall() { // cosmetic only
         var o = Group("Snowfall", Vector3.up * 34, Vector3.zero).gameObject; var ps = o.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         var m = ps.main; m.loop = true; m.duration = 10; m.prewarm = true; m.startLifetime = 12; m.startSpeed = 0; m.startSize = new ParticleSystem.MinMaxCurve(.08f, .2f); m.maxParticles = 1600; m.simulationSpace = ParticleSystemSimulationSpace.World; m.gravityModifier = 0;
         var e = ps.emission; e.rateOverTime = 125; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(95, 1, 115);
         var v = ps.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World; v.x = new ParticleSystem.MinMaxCurve(-.9f, .5f); v.y = new ParticleSystem.MinMaxCurve(-5f, -3.4f); v.z = new ParticleSystem.MinMaxCurve(-.6f, .6f);
-        var r = o.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Mesh; var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube); r.mesh = tmp.GetComponent<MeshFilter>().sharedMesh; Object.DestroyImmediate(tmp);
-        r.sharedMaterial = G.FadeMat(new Color(1, 1, 1, .95f)); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; ps.Play();
+        var r = o.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = G.PrimMesh(PrimitiveType.Cube);
+        if (G.Snow) { r.sharedMaterial = G.Snow; r.enableGPUInstancing = true; } else { r.sharedMaterial = G.FadeMat(new Color(1, 1, 1, .95f)); r.enableGPUInstancing = false; } r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; ps.Play();
     }
     static void MapSheep(Vector3 c, float r0, float r1) {
         var p = c;
@@ -371,9 +378,11 @@ public static class Maps {
         }
         var s = SheepMob.Spawn(p + Vector3.up * .3f, root); s.fromMap = true;
         if (style == 3) SantaHat(s.transform);
-        if (style == 1) for (int i = 0; i < 10; i++) { // rubber ring
-            float a = i * 36 * Mathf.Deg2Rad; G.Prim(PrimitiveType.Sphere, s.transform, new Vector3(Mathf.Cos(a) * .7f, .6f, Mathf.Sin(a) * .7f), Vector3.one * .42f, i % 2 == 0 ? White : G.TeamColors[0], false);
+        if (style != 1) return; var ring = Models.Root("Ring", s.transform).transform; if (Batch.Have("RubberRing", ring)) return;
+        for (int i = 0; i < 10; i++) {
+            float a = i * 36 * Mathf.Deg2Rad; G.Prim(PrimitiveType.Sphere, ring, new Vector3(Mathf.Cos(a) * .7f, .6f, Mathf.Sin(a) * .7f), Vector3.one * .42f, i % 2 == 0 ? White : G.TeamColors[0], false);
         }
+        Batch.Kit("RubberRing", ring);
     }
 }
 
@@ -389,7 +398,7 @@ public class SheepMob : MonoBehaviour {
         if (live.Count >= Cap) { // evict a temporary sheep first
             int k = Mathf.Max(0, live.FindIndex(x => !x.fromMap)); var old = live[k]; live.RemoveAt(k); Destroy(old.gameObject);
         }
-        var o = new GameObject("Sheep"); o.transform.SetParent(parent, false); o.transform.position = pos;
+        var o = new GameObject("Sheep"); o.AddComponent<Own>(); o.transform.SetParent(parent, false); o.transform.position = pos;
         var s = o.AddComponent<SheepMob>(); s.model = Models.Sheep(o.transform); s.home = pos;
         if (!o.GetComponentInChildren<Collider>()) { var c = o.AddComponent<SphereCollider>(); c.center = Vector3.up * .55f; c.radius = .55f; }
         s.rb = o.AddComponent<Rigidbody>(); s.rb.mass = 25; s.rb.angularDamping = .5f;
@@ -407,7 +416,7 @@ public class SheepMob : MonoBehaviour {
     public void Whack(Vector3 vel) {
         if (gone || !rb) return;
         stunUntil = Time.time + 2.5f; rb.linearVelocity = vel; rb.angularVelocity = Random.onUnitSphere * 15;
-        Sfx.Play("baa", transform.position, 1, Random.Range(.9f, 1.6f));
+        Sfx.Play("yelp", transform.position);
     }
     void OnDestroy() { live.Remove(this); }
 
@@ -431,6 +440,6 @@ public class SheepMob : MonoBehaviour {
         var back = home - transform.position; back.y = 0;
         face = back.magnitude > 1.8f ? back.normalized : Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward;
         rb.linearVelocity = face * 2.2f + Vector3.up * Mathf.Sqrt(-Physics.gravity.y) * Random.Range(.7f, 1.1f);
-        if (Random.value < .06f) Sfx.Play("baa", transform.position, .6f, Random.Range(.8f, 1.4f));
+        if (Random.value < .06f) Sfx.Play("baa", transform.position);
     }
 }

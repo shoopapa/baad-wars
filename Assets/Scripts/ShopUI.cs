@@ -8,14 +8,17 @@ public partial class UI {
     int boughtIdx = -1; float boughtAt, deniedAt; int deniedIdx = -1; GUIStyle flat;
 
     // ---------- drawing ----------
-    void Round(Rect r, Color c, float rad) { if (Event.current.type == EventType.Repaint) GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, c, 0, rad); }
+    void Round(Rect r, Color c, float rad) { if (Event.current.type == EventType.Repaint && !Note(Draw.Round, r, c, size: (int)(rad * 4))) GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, c, 0, rad); }
     void Lbl(Rect r, string s, int size, Color c, TextAnchor a = TextAnchor.MiddleLeft, bool bold = true, bool wrap = false) {
-        if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(s)) return;
+        if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(s)) return; if (!Note(Draw.Flat, r, c, s, size, a, bold, null, wrap ? (ScaleMode)1 : 0)) DrawFlat(r, s, size, c, a, bold, wrap);
+    }
+    void DrawFlat(Rect r, string s, int size, Color c, TextAnchor a, bool bold, bool wrap) {
         if (flat == null) flat = new GUIStyle { wordWrap = false, clipping = TextClipping.Overflow };
         flat.wordWrap = wrap; flat.fontSize = size; flat.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal; flat.alignment = a; flat.normal.textColor = c; GUI.Label(r, s, flat);
     }
-    void Coin(Rect r, Res k) => Round(r, G.ResColors[(int)k], 3);
-    void Pic(Rect r, Texture t, float a) { if (t && Event.current.type == EventType.Repaint) { var o = GUI.color; GUI.color = new Color(1, 1, 1, a); GUI.DrawTexture(r, t, ScaleMode.ScaleToFit); GUI.color = o; } }
+    /// The little picture of a kind of money, a bit bigger than the space it's given.
+    void Coin(Rect r, Res k, float a = 1) { var t = coins[(int)k]; if (t && t.IsCreated()) Pic(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), t, a); else Round(r, G.ResColors[(int)k], 3); }
+    void Pic(Rect r, Texture t, float a) => Img(r, t, new Color(1, 1, 1, a), ScaleMode.ScaleToFit);
 
     // ---------- buying ----------
     void ShopKeys() { // same numbers as the hotbar
@@ -24,8 +27,8 @@ public partial class UI {
         for (int i = 0; i < 6; i++) if (Input.GetKeyDown(KeyCode.Alpha3 + i)) TryBuy(FirstUtil + i);
     }
     void TryBuy(int i) {
-        if (G.CanBuy(G.Me, G.Shop[i]) == BuyState.Ok) { Net.ToServer(Msg.Buy, i); boughtIdx = i; boughtAt = Time.time; Sfx.Play2D("buy", .7f); }
-        else { deniedIdx = i; deniedAt = Time.time; Sfx.Play2D("click", .6f, .6f); }
+        if (G.CanBuy(G.Me, G.Shop[i]) == BuyState.Ok) { Net.ToServer(Msg.Buy, i); boughtIdx = i; boughtAt = Time.time; Sfx.Play2D("buy"); }
+        else { deniedIdx = i; deniedAt = Time.time; Sfx.Play2D("deny"); }
     }
     /// Card background + click handling. Returns the (possibly shaking) rect to draw in.
     Rect Slot(Rect r, int i, BuyState s) {
@@ -74,7 +77,7 @@ public partial class UI {
             var full = new Rect(a.x + 26, y, a.width - 26, rh - 8); var r = e != null ? Slot(full, idx, s) : full; if (e == null) Round(r, Card, 10);
             bool cur = t == level, dim = s == BuyState.Locked || t < level; float al = dim ? .45f : 1; Round(new Rect(a.x + 1, y + 21, 16, 16), t <= level ? col : new Color(.3f, .3f, .4f), 8);
             Pic(new Rect(r.x + 4, r.y + 4, 62, r.height - 8), Icon(cat == Cat.Melee ? Item.Bat : G.Ranged[t - 1], t), al);
-            string nm, info; if (cat == Cat.Melee) { var m = G.Melee[t - 1]; nm = m.name; info = m.dmg + " dmg, wool in " + m.woolHits; } else { var it = G.Ranged[t - 1]; var g = G.Gun(it); nm = e != null ? e.label : "Pistol"; info = g.dmg + (g.pellets > 1 ? "x" + g.pellets : "") + " dmg, " + (g.auto ? "auto" : g.zoom > 1 ? "scoped" : g.pellets > 1 ? "close range" : "semi"); }
+            string nm, info; if (cat == Cat.Melee) { var m = G.Melee[t - 1]; nm = m.name; info = m.dmg + " dmg, " + m.woolHits + (m.woolHits == 1 ? " hit" : " hits") + "/wool"; } else { var it = G.Ranged[t - 1]; var g = G.Gun(it); nm = e != null ? e.label : "Pistol"; info = g.dmg + (g.pellets > 1 ? "x" + g.pellets : "") + " dmg, " + (g.auto ? "auto" : g.zoom > 1 ? "scoped" : g.pellets > 1 ? "up close" : "semi"); }
             Lbl(new Rect(r.x + 72, r.y + 9, 150, 20), nm, 16, new Color(1, 1, 1, al)); Lbl(new Rect(r.x + 72, r.y + 30, 160, 18), info, 12, new Color(Soft.r, Soft.g, Soft.b, dim ? .6f : 1), TextAnchor.MiddleLeft, false);
             var pr = new Rect(r.xMax - 70, r.y + 14, 62, r.height - 28); if (cur) Lbl(pr, "Current", 13, col, TextAnchor.MiddleCenter); else if (e == null || s == BuyState.Owned) Lbl(pr, "\u2713", 20, new Color(col.r, col.g, col.b, .7f), TextAnchor.MiddleCenter); else PriceTag(pr, e, s, me);
         }
@@ -100,22 +103,39 @@ public partial class UI {
     }
 
     // ---------- icons: the real 3D models, photographed once ----------
-    static readonly Dictionary<(Item, int), RenderTexture> icons = new Dictionary<(Item, int), RenderTexture>(); static RenderTexture milk;
+    static readonly Dictionary<(Item, int), RenderTexture> icons = new Dictionary<(Item, int), RenderTexture>(); static RenderTexture milk; static readonly RenderTexture[] coins = new RenderTexture[3], bedPics = new RenderTexture[4];
     static Texture Icon(Item i, int tier) => icons.TryGetValue((i, i == Item.Bat || i == Item.Wool ? tier : 1), out var t) && t && t.IsCreated() ? t : null;
     static void BuildIcons() {
         if (milk && milk.IsCreated()) return; // also rebuilds after the graphics device was lost
         for (int t = 1; t <= G.Melee.Length; t++) { int k = t; icons[(Item.Bat, t)] = Photo(p => Models.Weapon(Item.Bat, p, k)); }
         for (int t = 2; t <= 4; t++) { int k = t; icons[(Item.Wool, t)] = Photo(p => Models.Weapon(Item.Wool, p, k)); }
         for (var i = Item.Pistol; i < Item.Grapple; i++) { var it = i; icons[(i, 1)] = Photo(p => Models.Weapon(it, p)); }
+        for (int i = 0; i < 3; i++) { var r = (Res)i; coins[i] = Photo(p => Models.Money(r, p), r == Res.Diamond ? new Vector3(14, 11, 0) : r == Res.Gold ? new Vector3(8, 28, 0) : new Vector3(32, 32, 0)); }
+        for (int i = 0; i < 4; i++) { int team = i; bedPics[i] = Photo(p => Models.Bed(team, p), new Vector3(22, -68, 0)); }
         milk = Photo(p => { G.Prim(PrimitiveType.Cube, p, Vector3.zero, new Vector3(.5f, .75f, .5f), Color.white, false); G.Prim(PrimitiveType.Cube, p, new Vector3(0, .02f, 0), new Vector3(.52f, .25f, .52f), new Color(.3f, .6f, 1f), false); G.Prim(PrimitiveType.Cube, p, new Vector3(0, .4f, 0), new Vector3(.36f, .36f, .49f), Color.white, false, new Vector3(0, 0, 45)); });
     }
-    static RenderTexture Photo(System.Action<Transform> build) {
-        const int LAYER = 31; var root = new GameObject("Photo").transform; root.position = new Vector3(0, -900, 0); build(root);
-        var b = new Bounds(root.position, Vector3.zero); bool any = false; foreach (var r in root.GetComponentsInChildren<Renderer>()) { r.gameObject.layer = LAYER; if (any) b.Encapsulate(r.bounds); else { b = r.bounds; any = true; } }
-        var rt = new RenderTexture(160, 160, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; rt.Create();
-        var co = new GameObject("PhotoCam"); var cam = co.AddComponent<Camera>(); cam.enabled = false; cam.orthographic = true; cam.orthographicSize = b.extents.magnitude * .82f; cam.nearClipPlane = .01f; cam.farClipPlane = 20; cam.cullingMask = 1 << LAYER; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.clear; cam.allowHDR = false;
-        co.transform.rotation = Quaternion.Euler(12, -72, 0); co.transform.position = b.center - co.transform.forward * 5; cam.targetTexture = rt; // side-on, barrel to the right
-        bool fog = RenderSettings.fog; RenderSettings.fog = false; cam.Render(); RenderSettings.fog = fog; cam.targetTexture = null; DestroyImmediate(co); DestroyImmediate(root.gameObject); return rt;
+    static readonly List<Vector3> shape = new List<Vector3>();
+    /// Fills the picture edge to edge, in plain white light, so icons look the same on every map.
+    static RenderTexture Photo(System.Action<Transform> build, Vector3? angle = null) {
+        const int LAYER = 31; var root = new GameObject("Photo").transform; root.position = new Vector3(0, -900, 0); Batch.Raw = true; build(root); Batch.Raw = false;
+        var parts = root.GetComponentsInChildren<MeshFilter>(); foreach (var f in parts) f.gameObject.layer = LAYER;
+        Bounds Fit(Quaternion q) { // how much of the picture it takes up, seen from there
+            var back = Quaternion.Inverse(q); var r = new Bounds(); bool any = false;
+            foreach (var f in parts) {
+                var k = f.sharedMesh; if (k.isReadable) k.GetVertices(shape); else { shape.Clear(); for (int i = 0; i < 8; i++) shape.Add(k.bounds.center + Vector3.Scale(k.bounds.extents, new Vector3(i % 2 * 2 - 1, i / 2 % 2 * 2 - 1, i / 4 * 2 - 1))); }
+                var m = f.transform.localToWorldMatrix; foreach (var v in shape) { var p = back * (m.MultiplyPoint3x4(v) - root.position); if (any) r.Encapsulate(p); else { r = new Bounds(p, Vector3.zero); any = true; } }
+            }
+            return r;
+        }
+        var look = Quaternion.Euler(angle ?? new Vector3(12, -72, 0)); var b = Fit(look); // side-on, barrel to the right
+        if (angle == null && b.size.x > b.size.y * 2.2f) { look *= Quaternion.Euler(0, 0, -32); b = Fit(look); } // long things go corner to corner
+        var rt = new RenderTexture(160, 160, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, useMipMap = true, autoGenerateMips = true, filterMode = FilterMode.Trilinear }; rt.Create();
+        var co = new GameObject("PhotoCam"); var cam = co.AddComponent<Camera>(); cam.enabled = false; cam.orthographic = true; cam.orthographicSize = Mathf.Max(b.extents.x, b.extents.y) * 1.05f; cam.nearClipPlane = .01f; cam.farClipPlane = 20; cam.cullingMask = 1 << LAYER; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.clear; cam.allowHDR = false;
+        co.transform.rotation = look; co.transform.position = root.position + look * b.center - co.transform.forward * 8; cam.targetTexture = rt;
+        bool fog = RenderSettings.fog; var amb = RenderSettings.ambientLight; var sun = RenderSettings.sun; Color sc = default; float si = 0; var sr = Quaternion.identity; RenderSettings.fog = false; RenderSettings.ambientLight = new Color(.62f, .62f, .66f);
+        if (sun) { sc = sun.color; si = sun.intensity; sr = sun.transform.rotation; sun.color = Color.white; sun.intensity = 1; sun.transform.rotation = look * Quaternion.Euler(38, 28, 0); }
+        cam.Render(); RenderSettings.fog = fog; RenderSettings.ambientLight = amb; if (sun) { sun.color = sc; sun.intensity = si; sun.transform.rotation = sr; }
+        cam.targetTexture = null; DestroyImmediate(co); foreach (var f in parts) if (f.sharedMesh && f.sharedMesh.name == "wear") DestroyImmediate(f.sharedMesh); DestroyImmediate(root.gameObject); return rt;
     }
 
     // ---------- where did that come from ----------
@@ -127,12 +147,12 @@ public partial class UI {
     }
     void HurtArrows(PlayerCtl pc, float cx, float cy) {
         hurts.RemoveAll(h => Time.time > h.at + HURT_TIME); if (hurts.Count == 0 || pc == null || pc.cam == null) return; if (!arc) arc = Arc();
-        var f = Quaternion.Euler(0, pc.yaw, 0) * Vector3.forward; var o = GUI.color;
+        var f = Quaternion.Euler(0, pc.yaw, 0) * Vector3.forward;
         foreach (var h in hurts) { // recomputed every frame, so it keeps pointing at the shooter as you turn
             var d = h.from - pc.transform.position; d.y = 0; if (d.sqrMagnitude < .01f) continue; float t = (Time.time - h.at) / HURT_TIME, size = 330 + 30 * Mathf.Max(0, 1 - t * 10);
-            Tilt(new Vector2(cx, cy), Vector3.SignedAngle(f, d, Vector3.up)); GUI.color = new Color(1, 1, 1, Mathf.Clamp01((1 - t) * 1.6f) * Mathf.Lerp(.65f, 1, h.dmg / 50)); GUI.DrawTexture(new Rect(cx - size / 2, cy - size / 2, size, size), arc);
+            Tilt(new Vector2(cx, cy), Vector3.SignedAngle(f, d, Vector3.up)); Img(new Rect(cx - size / 2, cy - size / 2, size, size), arc, new Color(1, 1, 1, Mathf.Clamp01((1 - t) * 1.6f) * Mathf.Lerp(.65f, 1, h.dmg / 50)));
         }
-        GUI.color = o; GUI.matrix = baseM;
+        GUI.matrix = baseM;
     }
     static Texture2D Arc() { // red arc at 12 o'clock with a small arrowhead, dark outline
         const int N = 512; var px = new Color32[N * N]; var red = new Color(1f, .16f, .12f);
