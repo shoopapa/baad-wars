@@ -9,15 +9,7 @@ DRY=; YES=; NEWS=
 for a in "$@"; do case "$a" in --dry-run) DRY=1;; --yes) YES=1;; -*) echo "Unknown option $a"; exit 1;; *) NEWS="$a";; esac; done
 stop(){ echo "Stopped: $1"; exit 1 }
 
-# ---- private details must never leave this Mac. The words are looked up here, so they aren't written in this file.
-WORDS=("$HOME" "$(id -F)" "$(git config --global user.email || true)" "$(scutil --get LocalHostName 2>/dev/null || true)")
-for i in en0 en1; do WORDS+=("$(ipconfig getifaddr $i 2>/dev/null || true)"); done
-(( ${#$(id -un)} >= 5 )) && WORDS+=("$(id -un)")
-private_check(){ # folder: looks inside every file, also for text stored two bytes per letter
-  (cd "$1" && find . -type f -not -path '*/.git/*' -print0 | perl -0ne 'BEGIN { @w = grep { length > 4 } @ARGV; @ARGV = (); $r = join "|", map { join "\\0?", map { quotemeta } split // } @w; }
-    chomp; open F, "<:raw", $_ or die "cannot read $_"; { local $/; $d = <F>; } close F;
-    if ($d =~ /$r/i || $d =~ /-----BEGIN [A-Z ]*PRIVATE KEY/ || $_ =~ /$r/i) { print "  private detail in $_\n"; $bad = 1 } END { exit($bad ? 1 : 0) }' -- "${WORDS[@]}")
-}
+source ./private-check.sh # private_check <folder>: fails if a file holds a private detail
 
 # ---- what goes in: exactly what is committed, so a half-finished edit can't slip into a release
 if [[ -n "$(git status --porcelain)" ]]; then
