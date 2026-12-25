@@ -74,5 +74,7 @@ gh release create "beta-$N" -R "$REPO" --target "$(git rev-parse HEAD)" --title 
 
 mkdir "$WORK/download"; gh release download "beta-$N" -R "$REPO" -D "$WORK/download"
 (cd "$WORK/download" && shasum -a 256 -c SHA256SUMS.txt) || stop "the uploaded files don't match, delete release beta-$N and try again"
-[[ "$(curl -sfL "$LIVE" | head -1)" == "$VERSION" ]] || stop "beta-$N is out, but the update link doesn't show it yet. Check $LIVE in a minute"
+echo "Waiting for the update link to show it (GitHub can take a few minutes)..."
+for i in {1..40}; do SEEN=$(curl -sfL "$LIVE" | head -1 || true); [[ $SEEN == "$VERSION" ]] && break; sleep 10; done
+[[ $SEEN == "$VERSION" ]] || stop "beta-$N is out, but the update link still doesn't show it. Check $LIVE"
 echo "Done. Send friends: https://github.com/$REPO/releases/latest"
