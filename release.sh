@@ -29,7 +29,8 @@ fi
 [[ -z "$(git log --format='%ae%n%ce' | grep -v '@users.noreply.github.com$' | grep -v '^noreply@github.com$' || true)" ]] || stop "a commit uses a real email address. Set this repo's user.email to the GitHub noreply address and redo that commit"
 
 # The folder name ends up inside the built game, so build in a temporary folder that says nothing about you.
-WORK="$(cd "$(mktemp -d)" && pwd -P)"; OUT="$WORK/release"; mkdir -p "$WORK/src" "$WORK/build" "$WORK/updates" "$OUT" "$WORK/check"
+WORK=$(mktemp -d); [[ -n $WORK && -d $WORK && "${WORK:A}" != "$PWD" ]] || stop "couldn't make a temporary folder"
+WORK="${WORK:A}"; OUT="$WORK/release"; mkdir -p "$WORK/src" "$WORK/build" "$WORK/updates" "$OUT" "$WORK/check"
 [[ -n $DRY ]] || trap 'rm -rf "$WORK"' EXIT
 git archive HEAD | tar -x -C "$WORK/src"
 private_check "$WORK/src" || stop "take those details out first"
