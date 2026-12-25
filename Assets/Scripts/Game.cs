@@ -10,7 +10,7 @@ public class Game : MonoBehaviour {
     const float BED_TOUGH = .5f; // share of every player and bot hit that a bed actually takes
     readonly float[] bedHealAt = new float[4], bedOwed = new float[4]; // bedOwed: fractions of damage waiting to add up to a whole point
     // Entry point, called by Loader (also after an update is swapped in live)
-    public static void Boot() { var o = new GameObject("Game"); DontDestroyOnLoad(o); I = o.AddComponent<Game>(); o.AddComponent<UI>(); }
+    public static void Boot() { var o = new GameObject("Game"); DontDestroyOnLoad(o); I = o.AddComponent<Game>(); o.AddComponent<UI>(); o.AddComponent<Updates>(); }
 
     readonly Dictionary<Vector3Int, GameObject> blocks = new Dictionary<Vector3Int, GameObject>(); readonly Dictionary<Vector3Int, float> blockHp = new Dictionary<Vector3Int, float>(); readonly Dictionary<Vector3Int, int> blockTeam = new Dictionary<Vector3Int, int>();
     readonly int[] shownWool = new int[4]; // Tough Wool level the placed blocks are drawn at

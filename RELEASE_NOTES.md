@@ -22,6 +22,8 @@ If **Smart App Control** blocks it, there is no Run anyway button and that PC wo
 
 **Play:** one person picks PLAY > BAAD WARS > HOST A GAME. Everyone else, on the same network, presses JOIN next to it.
 
+**Already have the game?** From Beta 2 on it updates itself when you open it. Coming from Beta 1, download this once, or join a friend who has it.
+
 **This is a beta. Not tested yet:**
 - The Windows game has never been run on a real Windows computer.
 - Playing between two separate computers hasn't been tried. Hosting and joining works between two copies on one Mac.

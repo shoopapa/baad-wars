@@ -83,6 +83,7 @@ public static class Net {
         try { using var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0); s.Connect("192.168.255.254", 9); ipCache = ((IPEndPoint)s.LocalEndPoint).Address.ToString(); } catch { ipCache = "127.0.0.1"; }
         return ipCache; } }
     static string ipCache;
+    public static bool Joining => server != null || status.StartsWith("Connecting to");
 
     public static void Poll() {
         if (pendingUpdate != null) { Loader.PendingIp = pendingUpdate; Loader.PendingName = myName; Shutdown(); status = "Updating..."; Loader.Swap(); return; }

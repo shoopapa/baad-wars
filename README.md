@@ -28,6 +28,10 @@ If the message comes from **Smart App Control** instead, there is no Run anyway 
 4. Enter your Mac password and confirm. You only do this once.
 5. If it asks to find devices on your local network, click **Allow**. You can change that later in Privacy & Security > Local Network.
 
+### Updates
+
+The game looks here for a newer version when it opens, fetches it (less than 1 MB) and swaps to it at the main menu. It never does that in the middle of a match, and without internet it just starts as usual. It only accepts updates signed by us, and it sends nothing about you. Now and then an update needs a whole new download: then the menu shows a button for it.
+
 ## Play together
 
 Everyone needs to be on the same Wi-Fi or home network. Guest, school and office Wi-Fi often stop computers from seeing each other.
@@ -72,10 +76,10 @@ Still stuck? Allow BaadWars in the host's firewall. It uses TCP 7787 and 7789, a
 
 Unity 6000.6.5f1 with Mac and Windows build support. Everything is built in code, there are no imported assets.
 
-**Make a new release:** `./release.sh "What's new"`. That's all. It asks before adding any changed files, builds both games, checks them for private details, zips them, writes checksums, and publishes the next beta here. `./release.sh --dry-run` does everything except publish. It needs Unity, the signing key, and `gh` logged in to the account that owns this repo. The download links above always point to the newest release.
+**Publish an update:** `./release.sh "What's new"`. That's all: everyone's game picks it up by itself the next time it's opened, or back at the main menu. It asks before adding any changed files, builds both games, checks them for private details, zips them, writes checksums, and publishes the next beta here. `./release.sh --dry-run` does everything except publish. It needs Unity, the signing key, and `gh` logged in to the account that owns this repo. The download links above always point to the newest release. Publish when nobody is in the middle of a game night: someone who updates can't join a host that is still on the old version until that host is back at the main menu and has updated too.
 
-**Send a quick update instead:** change code in `Assets/Scripts`, run `./ship.sh`, go to the menu (your game swaps itself) and host. Friends update when they press JOIN. In Unity: Baad Wars > Ship update.
-Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unity version) need a new release and a new download for everyone.
+**Try something with people on your network, without publishing:** change code in `Assets/Scripts`, run `./ship.sh`, go to the menu (your game swaps itself) and host. Friends update when they press JOIN. In Unity: Baad Wars > Ship update.
+Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unity version) can't travel in an update. `release.sh` notices, and the game then asks everyone to download again.
 
 **Signing key:** game updates only run if they are signed. The private key lives outside this project and must never be shared or committed: whoever has it can run code on your friends' computers. Back it up. If it's lost, make a new one, put its public half in `Assets/Boot/Loader.cs`, and everyone reinstalls. To build your own copy of the game, do the same with your own key.
 
@@ -91,4 +95,4 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 | `Emotes.cs`, `EmoteUI.cs` | emotes and their wheels |
 | `MainMenuUI.cs`, `MenuUI.cs`, `ShopUI.cs`, `EndUI.cs`, `Lobby.cs` | menus, shop, win screen, barnyard lobby and podium |
 | `Campaign.cs` | the second mode, not built yet; the file says how to add levels |
-| `Net.cs` | the network code |
+| `Net.cs`, `Updates.cs` | playing over the network, looking for updates here |

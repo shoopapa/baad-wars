@@ -26,7 +26,7 @@ public partial class UI {
         if (menu != "main") Fill(new Rect(0, 0, W, H), new Color(.05f, .03f, .1f, .76f * slide));
         switch (menu) { case "modes": PickMode(slide); break; case "battle": BattlePage(); break; case "campaign": CampaignPage(); break; default: Front(slide); break; }
         if (menu != "main" && menu != "battle") Txt(new Rect(0, 600, W, 34), Net.status, 20, Color.yellow);
-        Txt(new Rect(W - 412, 692, 400, 22), "v" + (Loader.Dev ? "dev" : Loader.Version.ToString()), 14, Color.white, TextAnchor.MiddleRight);
+        Txt(new Rect(W - 412, 692, 400, 22), "v" + (Loader.Dev ? "dev" : Loader.Version.ToString()), 14, Color.white, TextAnchor.MiddleRight); UpdateLine();
     }
     static Texture2D fade;
     /// Solid on the left, clear on the right. One stretched picture: strips side by side leave gaps on sharp screens.
