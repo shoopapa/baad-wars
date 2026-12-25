@@ -57,7 +57,7 @@ public class Bots : MonoBehaviour {
     static bool Blocked(Vector3 a, Vector3 b) { var d = b - a; return World(a, d.normalized, d.magnitude, out _); }
     static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
     static Vector3 Eye(PlayerInfo p) => p.pos + Vector3.up * 1.6f;
-    static Vector3 Chest(PlayerInfo p) => p.pos + Vector3.up * 1.1f;
+    static Vector3 Chest(PlayerInfo p) => p.Chest;
 
     void Think(PlayerInfo p, Brain b, float dt) {
         float now = Time.time;
@@ -274,7 +274,7 @@ public class Bots : MonoBehaviour {
         if (Random.value < chance && !Blocked(Eye(p), chest)) {
             bool head = Random.value < sk.head;
             float dmg = gs.dmg * (gs.pellets > 1 ? Mathf.Max(1, Mathf.Round(gs.pellets * Mathf.Lerp(.7f, .15f, dist / 25f))) : 1) * (head ? gs.head : 1f);
-            Net.ServerFrom(p.id, Msg.Fire, (int)gun, from, head ? foe.pos + Vector3.up * 1.65f : chest);
+            Net.ServerFrom(p.id, Msg.Fire, (int)gun, from, head ? foe.pos + Vector3.up * (foe.crouch ? PlayerCtl.LOW_HEAD : 1.65f) : chest);
             Net.ServerFrom(p.id, Msg.Hit, foe.id, dmg, head, (int)gun, dir);
         } else {
             Vector3 miss = (chest + Random.onUnitSphere * Random.Range(.7f, 1.6f) - from).normalized;

@@ -294,7 +294,7 @@ public class Avatar3D : MonoBehaviour {
     public int id;
     int team = -1, heldTier; string shown, skin; Item held; bool hasHeld;
     Vector3 target, last, jig, jigV; float tyaw, tpitch, yaw, pitch, speed, phase;
-    Transform vis, wob, head, hand, legL, legR, armL, armR, label; Transform[] pupils; Vector3[] rest; Emoter emoter;
+    Transform vis, wob, head, hand, legL, legR, armL, armR, label; Transform[] pupils; Vector3[] rest; Emoter emoter; Doll doll; CapsuleCollider cap; float duck; Bounds headBox, bodyBox; bool measured; // duck: 0 standing, 1 crouched
     GameObject weapon, bubble; Material bubbleMat; LineRenderer rope; float nextSee; bool seen;
 
     public static Avatar3D Create(PlayerInfo p) {
@@ -306,7 +306,7 @@ public class Avatar3D : MonoBehaviour {
         a.Refresh(p); return a;
     }
     // for whoever is spectating this player
-    public Vector3 Eye => transform.position + Vector3.up * 1.6f; public Quaternion View => Quaternion.Euler(Mathf.Clamp(pitch, -89.5f, 89.5f), yaw, 0); public float Speed => speed;
+    public Vector3 Eye => transform.position + Vector3.up * Mathf.Lerp(PlayerCtl.EYE, PlayerCtl.LOW_EYE, Mathf.SmoothStep(0, 1, duck)); public Quaternion View => Quaternion.Euler(Mathf.Clamp(pitch, -89.5f, 89.5f), yaw, 0); public float Speed => speed;
     static readonly List<Renderer> rends = new List<Renderer>();
     /// Looking out of their eyes: don't draw the inside of their head. Colliders stay, the host's bots still need to see them.
     public void Hide(bool h) { if (!vis) return; vis.GetComponentsInChildren(true, rends); foreach (var r in rends) if (r.forceRenderingOff != h) r.forceRenderingOff = h; }
@@ -318,7 +318,7 @@ public class Avatar3D : MonoBehaviour {
     }
     public void Refresh(PlayerInfo p) {
         if (p.team != team || p.name != shown || p.skin != skin || !vis) Build(p);
-        SetHeld(p.held); if (vis.gameObject.activeSelf != p.alive) { vis.gameObject.SetActive(p.alive); if (p.alive) { transform.position = last = target = p.pos; p.net.Clear(); } }
+        SetHeld(p.held); if (vis.gameObject.activeSelf != p.alive) { vis.gameObject.SetActive(p.alive); if (p.alive) { transform.position = last = target = p.pos; p.net.Clear(); Crouch(duck = 0, 0, 0); } }
     }
 
     static Transform Pivot(Transform p, string n, Vector3 pos) { var o = Models.Root(n, p); o.transform.localPosition = pos; return o.transform; }
@@ -327,8 +327,8 @@ public class Avatar3D : MonoBehaviour {
         team = p.team; shown = p.name; skin = p.skin; weapon = null; hasHeld = false;
         var c = G.TeamColors[Mathf.Clamp(team, 0, 3)]; 
         vis = Pivot(transform, "Vis", Vector3.zero);
-        var cap = Pivot(vis, "Body", new Vector3(0, .62f, 0)).gameObject.AddComponent<CapsuleCollider>(); cap.radius = .33f; cap.height = 1.24f;
-        var doll = Doll.Make(vis, c, id, p.skin, true); wob = doll.wob; head = doll.head; legL = doll.legL; legR = doll.legR; armL = doll.armL; armR = doll.armR; pupils = doll.pupils; rest = doll.rest; emoter?.End(); emoter = new Emoter(doll);
+        cap = Pivot(vis, "Body", new Vector3(0, .62f, 0)).gameObject.AddComponent<CapsuleCollider>(); cap.radius = .33f; cap.height = 1.24f;
+        measured = false; doll = Doll.Make(vis, c, id, p.skin, true); wob = doll.wob; head = doll.head; legL = doll.legL; legR = doll.legR; armL = doll.armL; armR = doll.armR; pupils = doll.pupils; rest = doll.rest; emoter?.End(); emoter = new Emoter(doll);
         head.gameObject.AddComponent<SphereCollider>().radius = .33f / head.localScale.x; // same size target whatever the head
         hand = Pivot(vis, "Hand", new Vector3(.4f, 1f, .42f));
         bubble = Models.Ball(vis, new Vector3(0, .95f, 0), Vector3.one * 2.5f, c); bubbleMat = G.FadeMat(new Color(.6f, .95f, 1, .25f)); bubble.GetComponent<Renderer>().sharedMaterial = bubbleMat; bubble.SetActive(false);
@@ -339,7 +339,7 @@ public class Avatar3D : MonoBehaviour {
         if (!G.players.TryGetValue(id, out var p)) return;
         Refresh(p); float dt = Mathf.Max(Time.deltaTime, 1e-4f), k;
         rope.enabled = p.alive && p.grappling; if (!p.alive) { emoter.End(); return; }
-        if (p.net.Any) { p.net.Get(out target, out tyaw, out tpitch); k = 1 - Mathf.Exp(-60 * dt); } else k = 1 - Mathf.Exp(-18 * dt); // from another machine: already smooth
+        bool low = p.crouch; if (p.net.Any) { p.net.Get(out target, out tyaw, out tpitch, out low); k = 1 - Mathf.Exp(-60 * dt); } else k = 1 - Mathf.Exp(-18 * dt); // from another machine: already smooth
         transform.position = (target - transform.position).sqrMagnitude > 64 ? target : Vector3.Lerp(transform.position, target, k);
         yaw = Mathf.LerpAngle(yaw, tyaw, k); pitch = Mathf.LerpAngle(pitch, tpitch, k); transform.rotation = Quaternion.Euler(0, yaw, 0);
         var vel = Vector3.ClampMagnitude((transform.position - last) / dt, 40); last = transform.position;
@@ -350,12 +350,13 @@ public class Avatar3D : MonoBehaviour {
         armL.localEulerAngles = new Vector3(-s * 50 * w, 0, -22 - Mathf.Abs(air) * 1.6f + Mathf.Sin(phase * 1.7f) * 8);
         armR.localEulerAngles = new Vector3(-75 + pitch * .6f, -8, 0);
         head.localEulerAngles = new Vector3(Mathf.Clamp(pitch, -60, 60) * .8f, 0, Mathf.Sin(phase * .5f) * 5); hand.localEulerAngles = new Vector3(pitch, 0, 0);
+        low &= p.emote < 0; if (low || duck > 0) { duck = Mathf.MoveTowards(duck, low ? 1 : 0, dt / .15f); Crouch(Mathf.SmoothStep(0, 1, duck), s, w); }
         // googly spring
         var push = transform.InverseTransformDirection(vel); push.z = 0; float sd = Mathf.Min(dt, .03f);
         jigV += (-jig * 220 - jigV * 5 - push * .25f + new Vector3(s * w, Mathf.Cos(phase * 2) * w, 0) * 5) * sd; jig = Vector3.ClampMagnitude(jig + jigV * sd, .06f);
         for (int i = 0; i < 2; i++) pupils[i].localPosition = rest[i] + new Vector3(jig.x, jig.y - .02f, 0) * (i == 0 ? 1 : .7f);
         if (bubble.activeSelf != p.Invuln) bubble.SetActive(p.Invuln);
-        if (p.Invuln) { bubbleMat.color = new Color(.6f, .95f, 1, .22f + .1f * Mathf.Sin(Time.time * 14)); bubble.transform.localEulerAngles = new Vector3(0, Time.time * 90, Time.time * 50); bubble.transform.localScale = Vector3.one * (2.4f + .08f * Mathf.Sin(Time.time * 9)); }
+        if (p.Invuln) { bubbleMat.color = new Color(.6f, .95f, 1, .22f + .1f * Mathf.Sin(Time.time * 14)); bubble.transform.localEulerAngles = new Vector3(0, Time.time * 90, Time.time * 50); bubble.transform.localScale = Vector3.one * ((2.4f + .08f * Mathf.Sin(Time.time * 9)) * (1 - .4f * duck)); }
         if (p.grappling) { rope.SetPosition(0, hand.position); rope.SetPosition(1, p.hook); }
         bool act = emoter.Tick(p.emote, p.emoteAt); if (hand.gameObject.activeSelf == act) hand.gameObject.SetActive(!act);
         var cam = Camera.main; if (!cam) return;
@@ -366,5 +367,21 @@ public class Avatar3D : MonoBehaviour {
         }
         if (seen) { label.rotation = cam.transform.rotation; label.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(cam.transform.position, label.position) * cam.fieldOfView / 640, .3f, 4); } // about the same size on screen near and far
     }
+    /// Squashed flat like a loaf, feet out like a frog, chin on its chest. k: 0 standing, 1 all the way down. The hitboxes come along, and everything stays under the roof of a one-block gap, hats included.
+    void Crouch(float k, float s, float w) {
+        const float ROOF = 1.4f; if (!measured) { measured = true; headBox = Box(head); bodyBox = Box(wob); }
+        float squash = Mathf.Min(.56f, (ROOF - .05f) / Mathf.Max(.1f, bodyBox.max.y)), hip = Mathf.Sin(phase * .9f) * w; wob.localScale = Vector3.Lerp(Vector3.one, new Vector3(1.18f, squash, 1.18f), k);
+        if (k > 0) {
+            wob.localPosition = Vector3.Lerp(wob.localPosition, new Vector3(hip * .06f, Mathf.Abs(s) * .03f * w - .05f, -.04f), k); wob.localEulerAngles = Vector3.Lerp(new Vector3(w * 6, 0, s * 9 * w), new Vector3(4, hip * 16, s * 7 * w), k);
+            legL.localEulerAngles = Vector3.Lerp(new Vector3(s * 55 * w, 0, 0), new Vector3(-38 + s * 40 * w, -38, -34), k); legR.localEulerAngles = Vector3.Lerp(new Vector3(-s * 55 * w, 0, 0), new Vector3(-38 - s * 40 * w, 38, 34), k);
+        }
+        float pit = Mathf.Clamp(pitch, -60, 60) * .8f * (1 - .45f * k), roll = Mathf.Sin(phase * .5f) * 5; head.localEulerAngles = new Vector3(pit, 0, roll); head.localPosition = new Vector3(0, Mathf.Lerp(doll.headY, PlayerCtl.LOW_HEAD + Mathf.Abs(s) * .03f * w, k), 0);
+        float full = head.localScale.x, side = Mathf.Max(headBox.max.z, -headBox.min.z) * Mathf.Abs(Mathf.Sin(pit * Mathf.Deg2Rad)) + headBox.extents.x * .09f, fits = (ROOF - PlayerCtl.LOW_HEAD) / full - side; // tall hats get pressed down
+        float press = Mathf.Lerp(1, Mathf.Clamp(fits / Mathf.Max(.1f, headBox.max.y), .25f, 1), k); head.localScale = new Vector3(full, full * press, full); head.localPosition += Vector3.down * ((1 - press) * .2f); // a flat head sinks, so no gap shows at the neck
+        cap.height = Mathf.Lerp(1.24f, .74f, k); cap.transform.localPosition = new Vector3(0, cap.height / 2, 0); hand.localPosition = Vector3.Lerp(new Vector3(.4f, 1f, .42f), new Vector3(.42f, .52f, .4f), k);
+        bubble.transform.localPosition = new Vector3(0, Mathf.Lerp(.95f, .6f, k), 0); label.localPosition = new Vector3(0, Mathf.Lerp(2.25f, 1.6f, k), 0);
+    }
+    /// How big the drawn part on a pivot is, in the pivot's own space.
+    static Bounds Box(Transform t) { var b = new Bounds(); foreach (var f in t.GetComponentsInChildren<MeshFilter>(true)) if (f.transform.parent == t && f.sharedMesh) { var x = f.sharedMesh.bounds; var z = f.transform.localScale; b.Encapsulate(new Bounds(f.transform.localPosition + Vector3.Scale(x.center, z), Vector3.Scale(x.size, z))); } return b; }
     void OnDestroy() { if (bubbleMat) Destroy(bubbleMat); }
 }

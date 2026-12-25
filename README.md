@@ -67,6 +67,7 @@ Still stuck? Allow BaadWars in the host's firewall. It uses TCP 7787 and 7789, a
 | Key | Does |
 |---|---|
 | W A S D / Space / Shift | run / jump (hold to keep hopping) / walk, for steadier aim |
+| Ctrl (hold) | crouch: fits through gaps one block high, also under wool |
 | Left click | shoot, swing, place wool, hold and release to throw |
 | Right click or Q (hold) | grappling hook (right click is the scope on the Sniper) |
 | 1 / 2 / 3-7 / wheel | bat / gun (press again to swap guns) / wool, frag, smoke, pearl, sheep bomb |
@@ -118,6 +119,7 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 | `MainMenuUI.cs`, `MenuUI.cs`, `ShopUI.cs`, `EndUI.cs`, `Lobby.cs` | menus, shop, win screen, barnyard lobby and podium |
 | `Campaign.cs` | the second mode, not built yet; the file says how to add levels |
 | `Net.cs`, `Sync.cs`, `Updates.cs` | playing over the network, where everybody is (30 times a second, smoothed), looking for updates here |
+| `CrouchTest.cs` | `-testcrouch dir` and `-testcrouchnet dir`: tunnels, blocks overhead, poses and hits, with real copies of the game |
 | `Batch.cs`, `UICache.cs` | the two things that keep it fast, see below |
 | `PerfTest.cs` | `-testperf dir` measures every screen and map, `-testpix dir` takes the same pictures every time, `-testnet file seconds` logs how smoothly others move |
 

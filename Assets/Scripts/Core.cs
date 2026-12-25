@@ -25,10 +25,11 @@ public class PlayerInfo {
     public int[] items = new int[12];      // indexed by Item: count owned (guns/grapple 0 or 1, consumables a count)
     public int kills, deaths, beds;
     // movement state, synced ~30Hz
-    public Vector3 pos; public float yaw, pitch; public Item held; public bool grappling, scoped; public int emote = -1; public float emoteAt; public Vector3 hook;
+    public Vector3 pos; public float yaw, pitch; public Item held; public bool grappling, scoped, crouch; public int emote = -1; public float emoteAt; public Vector3 hook;
     public Avatar3D avatar;                // body in the world; null for the local player
     public readonly Track net = new Track(); // the way they went lately, as told over the network. Empty for whoever this machine moves itself
     public bool Invuln => Time.time < invulnUntil;
+    public Vector3 Chest => pos + Vector3.up * (crouch ? .55f : 1.1f); // where to aim at them
 }
 public class TeamInfo { public bool playing = true; public bool bed = true; public int bedHp = 100; public int sharp, armor, forge, boots, wool; } // playing: false for a team with nobody in it, when bots are off. Then upgrade levels
 

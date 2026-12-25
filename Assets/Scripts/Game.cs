@@ -46,6 +46,8 @@ public class Game : MonoBehaviour {
             if (a[i] == "-testperf") StartCoroutine(GetComponent<UI>().TestPerf(a[i + 1]));
             if (a[i] == "-testnet") StartCoroutine(GetComponent<UI>().TestNet(a[i + 1], float.Parse(a[i + 2])));
             if (a[i] == "-testpix") StartCoroutine(GetComponent<UI>().TestPix(a[i + 1]));
+            if (a[i] == "-testcrouch") StartCoroutine(GetComponent<UI>().TestCrouch(a[i + 1]));
+            if (a[i] == "-testcrouchnet") StartCoroutine(GetComponent<UI>().TestCrouchNet(a[i + 1]));
             if (a[i] == "-speed") Time.timeScale = float.Parse(a[i + 1]);
             if (a[i] == "-testlook") StartCoroutine(GetComponent<UI>().TestLook(a[i + 1]));
             if (a[i] == "-testshop") StartCoroutine(TestShop());
@@ -151,7 +153,7 @@ public class Game : MonoBehaviour {
         foreach (var p in G.players.Values) if (p.avatar) { p.avatar.SetTarget(p.pos, p.yaw, p.pitch); p.avatar.SetHeld(p.held); }
         if (G.phase == Phase.Playing && Time.time > nextState) {
             nextState = Time.time + .033f; var c = PlayerCtl.I; var me = G.Me;
-            if (me != null && me.alive) { me.pos = c.transform.position; me.yaw = c.BodyYaw; me.pitch = me.emote >= 0 ? 0 : c.pitch; me.held = c.held; me.grappling = c.grappling; me.hook = c.hook; me.scoped = c.scoped; if (!Net.isHost) Sync.SendMine(me); }
+            if (me != null && me.alive) { me.pos = c.transform.position; me.yaw = c.BodyYaw; me.pitch = me.emote >= 0 ? 0 : c.pitch; me.held = c.held; me.grappling = c.grappling; me.hook = c.hook; me.scoped = c.scoped; me.crouch = c.Crouched; if (!Net.isHost) Sync.SendMine(me); }
             if (Net.isHost && Net.Friends > 0) Sync.SendAll();
         }
         if (Net.isHost) { if (G.startAt > 0 && Time.time > G.startAt && G.phase == Phase.Lobby) { Debug.Log($"Countdown done at {Time.time:0.00}"); G.startAt = 0; StartMatch(); } ServerTick(); }
@@ -273,7 +275,7 @@ public class Game : MonoBehaviour {
             case Msg.Hit: { var v = P(k.I()); float d = k.F(); bool h = k.B(); var w = (Item)k.I(); var dir = k.V(); Pop(p); if (v != null && v.team != p.team && !v.Invuln) { Damage(v, d, p, UI.ItemNames[Mathf.Clamp((int)w, 0, UI.ItemNames.Length - 1)], h); Net.ToAll(Msg.Knock, v.id, dir.normalized * (w == Item.Bat ? G.MeleeOf(p).knock : w == Item.Shotgun ? 6 : .6f) + Vector3.up * (w == Item.Bat ? 5 : 0)); } break; }
             case Msg.HitBlock: { var c = k.C(); Pop(p); if (blockHp.TryGetValue(c, out var hp)) { hp -= 1f / G.WoolHits(p, blockTeam[c]); if (hp < .01f) SetBlock(c, -1); else blockHp[c] = hp; } break; } // melee only (hits = bat tier + the owner team's Tough Wool level); guns do nothing, explosives break it outright
             case Msg.HitBed: { int t = k.I(); Pop(p); HitBed(t, k.F(), p); break; }
-            case Msg.Place: { var c = k.C(); int w = (int)Item.Wool; if (p.items[w] > 0 && !blockHp.ContainsKey(c) && blockHp.Count < 1500 && !G.map.spawn.Any(s => (G.CellCenter(c) - s - Vector3.up).magnitude < 2.2f) && (G.CellCenter(c) - p.pos).magnitude < 12) { p.items[w]--; dirty.Add(from); SetBlock(c, p.team); } break; }
+            case Msg.Place: { var c = k.C(); int w = (int)Item.Wool; if (p.items[w] > 0 && !blockHp.ContainsKey(c) && blockHp.Count < 1500 && !G.map.spawn.Any(s => (G.CellCenter(c) - s - Vector3.up).magnitude < 2.2f) && (G.CellCenter(c) - p.pos).magnitude < 12 && !G.players.Values.Any(q => q.alive && q.crouch && PlayerCtl.InBody(c, q.pos, true))) { p.items[w]--; dirty.Add(from); SetBlock(c, p.team); } break; }
             case Msg.Fire: { int it = k.I(); if (it != (int)Item.Bat) Pop(p); Net.ToAll(Msg.Fire, from, it, k.V(), k.V()); break; }
             case Msg.Throw: { int it = k.I(); Pop(p); if (it >= (int)Item.Frag && it <= (int)Item.SheepBomb && p.items[it] > 0) { p.items[it]--; dirty.Add(from); Net.ToAll(Msg.Throw, from, it, k.V(), k.V()); } break; }
             case Msg.Explode: ServerExplode(p, (Item)k.I(), k.V()); break;
@@ -286,7 +288,7 @@ public class Game : MonoBehaviour {
     void ServerExplode(PlayerInfo by, Item it, Vector3 pos) {
         Net.ToAll(Msg.Explode, (int)it, pos); if (it != Item.Frag && it != Item.SheepBomb) return; bool sheep = it == Item.SheepBomb; float r = sheep ? 9 : 7, max = sheep ? 140 : 110;
         foreach (var v in G.players.Values.ToList()) {
-            var d = v.pos + Vector3.up - pos; if (!v.alive || d.magnitude > r || (v.team == by.team && v != by)) continue; float f = 1 - d.magnitude / r;
+            var d = v.pos + Vector3.up * (v.crouch ? .5f : 1) - pos; if (!v.alive || d.magnitude > r || (v.team == by.team && v != by)) continue; float f = 1 - d.magnitude / r;
             if (!v.Invuln) Net.ToAll(Msg.Knock, v.id, (d.normalized + Vector3.up * .6f) * (f * 20 + 3)); Damage(v, max * f * (v == by ? .4f : 1), by, sheep ? "Sheep Bomb" : "Frag", false, pos);
         }
         float br = sheep ? 4.5f : 3f; foreach (var c in blockHp.Keys.Where(c => (G.CellCenter(c) - pos).magnitude < br).ToList()) SetBlock(c, -1);
@@ -338,7 +340,7 @@ public class Game : MonoBehaviour {
                 for (int i = 0; i < 3; i++) p.res[i] = k.I(); for (int i = 0; i < 12; i++) p.items[i] = k.I();
                 if (id != G.myId && G.phase == Phase.Playing) { if (!p.avatar) p.avatar = Avatar3D.Create(p); p.avatar.Refresh(p); }
                 bool died = !p.alive && deadShown.Add(id); if (died) p.emote = -1; if (p.alive) deadShown.Remove(id);
-                if (died && G.phase == Phase.Playing) { Fx.Ragdoll(p.pos, p.yaw, p.team, Vector3.up * 4 + Random.insideUnitSphere * 4); if (id == G.myId) { PlayerCtl.I.SetAlive(false); Sfx.Play2D("died"); } }
+                if (died && G.phase == Phase.Playing) { Fx.Ragdoll(p.pos, p.yaw, p.team, Vector3.up * 4 + Random.insideUnitSphere * 4, p.crouch); p.crouch = false; if (id == G.myId) { PlayerCtl.I.SetAlive(false); Sfx.Play2D("died"); } }
                 break; }
             case Msg.Left: { int id = k.I(); if (G.players.TryGetValue(id, out var p)) { if (p.avatar) Destroy(p.avatar.gameObject); G.players.Remove(id); } break; }
             case Msg.Team: { int t = k.I(); var x = G.teams[t]; bool had = x.bed; int hp0 = x.bedHp; x.playing = k.B(); x.bed = k.B(); x.bedHp = k.I(); x.sharp = k.I(); x.armor = k.I(); x.forge = k.I(); x.boots = k.I(); x.wool = k.I();
@@ -347,7 +349,7 @@ public class Game : MonoBehaviour {
                 if (!x.playing && beds[t]) { Destroy(beds[t]); beds[t] = null; } // this team isn't in it
                 if (!x.bed && beds[t]) { Fx.Puff(beds[t].transform.position + Vector3.up, G.TeamColors[t], 40); Sfx.Play2D("bedbreak", G.Me != null && t == G.Me.team ? 1 : .6f); Destroy(beds[t]); beds[t] = null; } break; }
             case Msg.BlockSet: { var c = k.C(); int t = k.I(); if (blocks.TryGetValue(c, out var o)) { Fx.Puff(G.CellCenter(c), Color.white, 6); Destroy(o); blocks.Remove(c); blockTeam.Remove(c); }
-                if (t >= 0 && G.map != null) { o = Models.Block(t, G.map.root); Models.SetBlockLevel(o, G.teams[t].wool); o.transform.position = G.CellCenter(c); o.AddComponent<BlockTag>().cell = c; blocks[c] = o; blockTeam[c] = t; Sfx.Play("place", G.CellCenter(c)); } break; }
+                if (t >= 0 && G.map != null) { o = Models.Block(t, G.map.root); Models.SetBlockLevel(o, G.teams[t].wool); o.transform.position = G.CellCenter(c); o.AddComponent<BlockTag>().cell = c; blocks[c] = o; blockTeam[c] = t; PlayerCtl.I.Duck(c); Sfx.Play("place", G.CellCenter(c)); } break; }
             case Msg.Countdown: { float s = k.F(); Debug.Log($"Countdown {s} at {Time.time:0.00}"); G.startAt = s > 0 ? Time.time + s : 0; Sfx.Play2D(s > 0 ? "ready" : "cancel"); break; }
             case Msg.Emote: { int id = k.I(), e = k.I(); if (id != G.myId && G.players.TryGetValue(id, out var p)) { p.emote = e; p.emoteAt = Time.time; } break; }
             case Msg.Kicked: Net.Leave(); Net.status = "The host kicked you out"; Debug.Log("Kicked"); break;
@@ -356,7 +358,7 @@ public class Game : MonoBehaviour {
             case Msg.Notice: Net.status = k.S(); break;
             case Msg.Feed: G.feed.Add(k.S()); if (G.feed.Count > 30) G.feed.RemoveAt(0); break;
             case Msg.Knock: { int id = k.I(); if (id == G.myId) PlayerCtl.I.Knock(k.V()); break; }
-            case Msg.Respawn: { int id = k.I(); var pos = k.V(); float yaw = k.F(); if (G.players.TryGetValue(id, out var p)) { p.pos = pos; p.net.Clear(); } if (id == G.myId) { PlayerCtl.I.Teleport(pos); PlayerCtl.I.SetAlive(true); PlayerCtl.I.yaw = yaw; PlayerCtl.I.pitch = 0; PlayerCtl.I.ResetAmmo(); } else if (p != null && p.avatar) p.avatar.transform.position = pos; break; }
+            case Msg.Respawn: { int id = k.I(); var pos = k.V(); float yaw = k.F(); if (G.players.TryGetValue(id, out var p)) { p.pos = pos; p.crouch = false; p.net.Clear(); } if (id == G.myId) { PlayerCtl.I.Teleport(pos); PlayerCtl.I.SetAlive(true); PlayerCtl.I.yaw = yaw; PlayerCtl.I.pitch = 0; PlayerCtl.I.ResetAmmo(); } else if (p != null && p.avatar) p.avatar.transform.position = pos; break; }
             case Msg.Drop: { int id = k.I(); var r = (Res)k.I(); var pos = k.V(); int n = k.I(); if (G.map == null) break; if (!piles.TryGetValue(id, out var o)) { piles[id] = o = new GameObject("pile"); o.transform.position = pos; }
                 int want = Mathf.Min(n, 9); while (o.transform.childCount < want) { int j = o.transform.childCount; var g = Models.ResPickup(r, o.transform); g.transform.localPosition = Models.PileSpot(j); } break; }
             case Msg.DropGone: { int id = k.I(), who = k.I(); if (piles.TryGetValue(id, out var o)) { if (who == G.myId) Sfx.Play2D("pickup"); Destroy(o); piles.Remove(id); } break; }

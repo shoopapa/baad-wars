@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public class PlayerCtl : MonoBehaviour {
+public partial class PlayerCtl : MonoBehaviour {
     public static PlayerCtl I;
     public static float sens = 2f;
     public Rigidbody rb; public Camera cam;
@@ -11,12 +11,12 @@ public class PlayerCtl : MonoBehaviour {
     public bool nearShop; public float hitmarkerUntil; public bool hitmarkerHead;
 
     const int MASK = ~(1 << 2);
-    const float RUN = 7.5f, JUMP = 8.6f, EYE = 1.6f; public static float FOV = 85f; // sens and FOV are set in the settings menu
+    const float RUN = 7.5f, JUMP = 8.6f; public const float EYE = 1.6f, LOW_EYE = 1f, LOW_HEAD = .86f, TALL = 1.8f, SMALL = 1.2f; public static float FOV = 85f; // sens and FOV are set in the settings menu
     static readonly Item[] Best = { Item.Rifle, Item.Smg, Item.Shotgun, Item.Sniper, Item.Pistol };
     static readonly Vector3Int[] Sides = { Vector3Int.up, Vector3Int.down, Vector3Int.left, Vector3Int.right, new Vector3Int(0, 0, 1), new Vector3Int(0, 0, -1) };
 
     readonly int[] mags = new int[12]; readonly float[] nextFire = new float[12];
-    bool alive = true, fell, released, active, swallow, charging, grounded, jumpHeld, walkHeld;
+    bool alive = true, fell, released, active, swallow, charging, grounded, jumpHeld, walkHeld, crouchHeld;
     Vector2 move; Vector3 groundN = Vector3.up;
     float lastGround = -9, lastJump = -9, slideUntil, prevVy, ropeLen, nextGrapple, dip;
     float sprayIdx, lastShot = -9, reloadStart, chargeStart, swingAt = -9, vmKick, bobT, equipAt;
@@ -31,7 +31,7 @@ public class PlayerCtl : MonoBehaviour {
 
     void Awake() {
         I = this; gameObject.layer = 2;
-        var col = gameObject.AddComponent<CapsuleCollider>(); col.radius = .4f; col.height = 1.8f; col.center = Vector3.up * .9f;
+        var col = body = gameObject.AddComponent<CapsuleCollider>(); col.radius = .4f; col.height = TALL; col.center = Vector3.up * TALL / 2;
         col.sharedMaterial = new PhysicsMaterial("Slippy") { dynamicFriction = 0, staticFriction = 0, bounciness = 0, frictionCombine = PhysicsMaterialCombine.Minimum, bounceCombine = PhysicsMaterialCombine.Minimum };
         rb = gameObject.AddComponent<Rigidbody>(); rb.mass = 70; rb.linearDamping = 0; rb.freezeRotation = true; rb.useGravity = false;
         rb.interpolation = RigidbodyInterpolation.Interpolate; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
@@ -47,7 +47,7 @@ public class PlayerCtl : MonoBehaviour {
     // ---------- public API ----------
     public bool HandsShown => vmRoot.gameObject.activeSelf; public void HideHands(bool h) => vmRoot.localScale = h ? Vector3.zero : Vector3.one; // for photos
     public void Teleport(Vector3 p) {
-        Drop(); transform.position = p; rb.position = p;
+        Drop(); p = Fit(p); transform.position = p; rb.position = p;
         if (!rb.isKinematic) rb.linearVelocity = Vector3.zero;
         prevVy = 0; if (G.map != null && p.y > G.map.voidY) fell = false;
     }
@@ -58,7 +58,7 @@ public class PlayerCtl : MonoBehaviour {
     public void SetAlive(bool a) {
         if (a || alive) { Watch(null); diedAt = Time.time; } alive = a; Drop(); charging = false; reloading = false; scoped = false; punch = punchTarget = Vector2.zero; sprayIdx = 0;
         if (!a && !rb.isKinematic) rb.linearVelocity = Vector3.zero;
-        rb.isKinematic = !a; vmRoot.gameObject.SetActive(a);
+        rb.isKinematic = !a; vmRoot.gameObject.SetActive(a); SetCrouch(false); low = 0;
         if (a) { fell = false; cam.transform.localPosition = Vector3.up * EYE; }
     }
     public void ResetAmmo() {
@@ -68,7 +68,7 @@ public class PlayerCtl : MonoBehaviour {
 
     // ---------- per frame ----------
     void Update() {
-        if (G.map == null || G.phase == Phase.Menu) { active = false; released = false; move = Vector2.zero; SetCursor(false); Drop(); ThirdPerson(null); vmRoot.gameObject.SetActive(false); return; }
+        if (G.map == null || G.phase == Phase.Menu) { active = false; released = false; move = Vector2.zero; crouchHeld = false; SetCursor(false); Drop(); ThirdPerson(null); vmRoot.gameObject.SetActive(false); return; }
         cam.backgroundColor = G.map.sky;
         bool can = G.phase == Phase.Playing && !G.shopOpen;
         bool was = !released; released = UI.Paused;
@@ -86,20 +86,21 @@ public class PlayerCtl : MonoBehaviour {
         foreach (var s in G.map.shop) if ((s - transform.position).sqrMagnitude < 25) nearShop = true;
         if (!fell && G.phase == Phase.Playing && transform.position.y < G.map.voidY) { fell = true; Net.ToServer(Msg.Fell); }
 
-        move = Vector2.zero; jumpHeld = walkHeld = false; Vector2 look = Vector2.zero;
+        move = Vector2.zero; jumpHeld = walkHeld = crouchHeld = false; Vector2 look = Vector2.zero;
         if (active) {
             move = new Vector2((Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0), (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0));
-            jumpHeld = Input.GetKey(KeyCode.Space); walkHeld = Input.GetKey(KeyCode.LeftShift);
+            jumpHeld = Input.GetKey(KeyCode.Space); walkHeld = Input.GetKey(KeyCode.LeftShift); crouchHeld = Input.GetKey(CROUCH_KEY);
+            if (Hands != null) (move, crouchHeld, jumpHeld) = Hands.Value;
             look = new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * sens * (cam.fieldOfView / FOV); if (UI.WheelOpen) look = Vector2.zero;
             yaw = Mathf.Repeat(yaw + look.x, 360); pitch = Mathf.Clamp(pitch - look.y, -89, 89);
         }
         UpdateRecoil();
         cam.transform.rotation = Quaternion.Euler(Mathf.Clamp(pitch + punch.x, -89.5f, 89.5f), yaw + punch.y, 0);
-        dip = Mathf.Lerp(dip, 0, Time.deltaTime * 9); cam.transform.localPosition = Vector3.up * (EYE - dip);
+        dip = Mathf.Lerp(dip, 0, Time.deltaTime * 9); low = Mathf.MoveTowards(low, crouched ? 1 : 0, Time.deltaTime / .15f); cam.transform.localPosition = Vector3.up * (Mathf.Lerp(EYE, LOW_EYE, Mathf.SmoothStep(0, 1, low)) - dip * (1 - low * .6f));
 
         if (me != null) {
             if (held != Item.Bat && me.items[(int)held] <= 0) Select(me.items[(int)lastGun] > 0 ? lastGun : BestGun(me));
-            if (me.emote >= 0 && (me.hp < emoteHp || grappling || (active && !UI.WheelOpen && (move != Vector2.zero || jumpHeld || Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Alpha2))))) Emotes.Stop();
+            if (me.emote >= 0 && (me.hp < emoteHp || grappling || (active && !UI.WheelOpen && (move != Vector2.zero || jumpHeld || Input.GetKeyDown(CROUCH_KEY) || Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Alpha2))))) Emotes.Stop();
             emoteHp = me.hp; if (active && UI.WheelOpen) { charging = false; scoped = false; } else if (active) { SelectInput(me); GrappleInput(me); WeaponInput(); }
             else { charging = false; scoped = false; Drop(); }
         }
@@ -174,23 +175,43 @@ public class PlayerCtl : MonoBehaviour {
     public bool Grounded => grounded;
     float HSpeed() { var v = rb.linearVelocity; v.y = 0; return v.magnitude; }
 
+    // ---------- crouching: a shorter body with the feet where they were, so it never lifts you onto anything ----------
+    public const KeyCode CROUCH_KEY = KeyCode.LeftControl;
+    CapsuleCollider body; bool crouched; float low, landed; static readonly Collider[] inWay = new Collider[4]; // low: how far down the eyes are, 0-1
+    public bool Crouched => crouched;
+    void SetCrouch(bool c) { if (c == crouched) return; crouched = c; body.height = c ? SMALL : TALL; body.center = Vector3.up * body.height / 2; if (c) Emotes.Stop(); }
+    /// Nothing solid from one height above the feet to another. A hair thinner than the body, so a wall you lean on doesn't count.
+    static bool Clear(Vector3 feet, float from, float to) { const float R = .385f; return Physics.OverlapCapsuleNonAlloc(feet + Vector3.up * (from + R), feet + Vector3.up * (to - R), R, inWay, MASK, QueryTriggerInteraction.Ignore) == 0; }
+    public bool RoomToStand => !crouched || Clear(rb.position, SMALL - .8f, TALL);
+    void Crouching() { var me = G.Me; bool want = crouchHeld && (me == null || me.emote < 0); if (want) SetCrouch(true); else if (crouched && RoomToStand) SetCrouch(false); }
+    /// Someone put a block there. If it's on our head and there's room below it, duck instead of being pushed out.
+    public void Duck(Vector3Int cell) {
+        var d = G.CellCenter(cell) - transform.position; if (d.sqrMagnitude > 16) return; Physics.SyncTransforms(); if (!alive || crouched || G.phase != Phase.Playing) return;
+        const float H = G.CELL * .49f; float under = d.y - H; if (Mathf.Abs(d.x) < H + .36f && Mathf.Abs(d.z) < H + .36f && under < TALL - .02f && under > SMALL) SetCrouch(true);
+    }
+    /// Arriving somewhere too low to stand (a pearl in a tunnel): crouch there, on the floor if need be.
+    Vector3 Fit(Vector3 p) {
+        if (!alive || G.phase != Phase.Playing || Clear(p, .1f, TALL)) return p; if (Clear(p, .1f, SMALL)) { SetCrouch(true); return p; }
+        if (Physics.Raycast(p + Vector3.up * .05f, Vector3.down, out var h, 1.2f, MASK, QueryTriggerInteraction.Ignore) && Clear(h.point, .1f, SMALL)) { SetCrouch(true); return h.point + Vector3.up * .02f; } return p;
+    }
+
     // ---------- movement ----------
     float Boots() { var me = G.Me; return me != null && me.team >= 0 && me.team < 4 ? 1 + .08f * G.teams[me.team].boots : 1; }
 
     void FixedUpdate() {
         if (G.map == null || G.phase == Phase.Menu) { rb.useGravity = false; if (!rb.isKinematic) rb.linearVelocity = Vector3.zero; return; }
         if (!alive || rb.isKinematic) return;
-        rb.useGravity = true;
+        rb.useGravity = true; Crouching();
         float dt = Time.fixedDeltaTime, now = Time.time; Vector3 v = rb.linearVelocity;
         bool was = grounded; grounded = false; groundN = Vector3.up;
         if (now > lastJump + .12f && Physics.SphereCast(rb.position + Vector3.up * .6f, .36f, Vector3.down, out var gh, .32f, MASK, QueryTriggerInteraction.Ignore) && gh.normal.y > .65f && v.y < 4) {
             grounded = true; groundN = gh.normal; lastGround = now;
-            if (!was && prevVy < -4) dip = Mathf.Min(-prevVy * .016f, .28f);
+            if (!was) landed = now; if (!was && prevVy < -4) dip = Mathf.Min(-prevVy * .016f, .28f);
         }
-        float boots = Boots(), max = RUN * boots * (walkHeld ? .5f : 1) * (scoped ? .55f : 1);
+        float boots = Boots(), max = RUN * boots * (walkHeld || crouched ? .5f : 1) * (scoped ? .55f : 1);
         Vector3 wish = Quaternion.Euler(0, yaw, 0) * new Vector3(move.x, 0, move.y); if (wish.sqrMagnitude > 1) wish.Normalize();
 
-        if (jumpHeld && now - lastGround < .1f && now > lastJump + .2f) {
+        if (jumpHeld && now - lastGround < .1f && now > lastJump + .2f && (!crouched || now > landed + .25f && RoomToStand)) { // crouched: no hopping on straight after landing, or it would be a way to run while small
             v.y = Mathf.Max(v.y, 0) + JUMP * Mathf.Sqrt(boots); // no friction on this tick, so bhop keeps speed
             v.y = Mathf.Min(v.y, JUMP * 1.4f); lastJump = now; lastGround = -9; grounded = false; Sfx.Play2D("jump");
         }
@@ -283,7 +304,7 @@ public class PlayerCtl : MonoBehaviour {
         if (reloadFrac >= 1) { mags[(int)held] = g.mag; reloading = false; reloadFrac = 0; sprayIdx = 0; }
     }
     float Spread(GunStats g) {
-        float f = HSpeed() / RUN; f = f < .55f ? f * .25f : Mathf.Min(f, 1.5f); // walking is nearly as good as standing
+        float f = HSpeed() / RUN; f = f < .55f || crouched && f < .7f ? f * .25f : Mathf.Min(f, 1.5f); // walking is nearly as good as standing
         float s = g.spread + g.moveSpread * f + Mathf.Min(sprayIdx, 12) * .05f * g.kick;
         if (Time.time - lastGround > .1f) s += 3 + g.moveSpread;
         if (g.zoom > 1 && !scoped) s += 4;
@@ -350,7 +371,7 @@ public class PlayerCtl : MonoBehaviour {
         foreach (var o in Physics.OverlapBox(G.CellCenter(c), Vector3.one * G.CELL * .3f, Quaternion.identity, MASK, QueryTriggerInteraction.Ignore)) if (o.GetComponentInParent<BlockTag>()) return true;
         return false;
     }
-    bool InBody(Vector3Int c) => new Bounds(G.CellCenter(c), Vector3.one * G.CELL).Intersects(new Bounds(transform.position + Vector3.up * .95f, new Vector3(.7f, 1.7f, .7f)));
+    public static bool InBody(Vector3Int c, Vector3 feet, bool low) => new Bounds(G.CellCenter(c), Vector3.one * G.CELL).Intersects(low ? new Bounds(feet + Vector3.up * .6f, new Vector3(.7f, 1f, .7f)) : new Bounds(feet + Vector3.up * .95f, new Vector3(.7f, 1.7f, .7f)));
     void PlaceWool() {
         if (Physics.Raycast(cam.transform.position, cam.transform.forward, out var h, 6, MASK, QueryTriggerInteraction.Ignore)) { TryPlace(G.ToCell(h.point + h.normal * .2f)); return; }
         Vector3 f = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
@@ -362,7 +383,7 @@ public class PlayerCtl : MonoBehaviour {
         }
     }
     void TryPlace(Vector3Int c) {
-        if (HasBlock(c) || InBody(c)) return;
+        if (HasBlock(c) || InBody(c, transform.position, crouched)) return;
         Net.ToServer(Msg.Place, c); swingAt = Time.time; Sfx.Play2D("place");
     }
 

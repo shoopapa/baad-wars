@@ -77,7 +77,7 @@ public partial class UI {
         float at = Mathf.InverseLerp(min, max, v); Box(bar, new Color(.12f, .1f, .2f), 3); Fill(new Rect(bar.x + 3, bar.y + 3, (bar.width - 6) * at, bar.height - 6), Pink); Box(new Rect(bar.x + bar.width * at - 9, bar.y - 6, 18, 28), slide == name ? Color.yellow : Color.white, 3);
         y += 72; return v;
     }
-    static readonly string[,] Keys = { { "W A S D", "Run" }, { "Space", "Jump" }, { "Shift", "Walk (steadier aim)" }, { "Left click", "Shoot, bonk, build, throw" }, { "Right click / Q", "Grapple (hold)" }, { "Right click on Sniper", "Scope" }, { "1   2   3-7", "Bat, gun, items" }, { "R", "Reload" }, { "B", "Shop, next to the shop sheep" }, { "T", "Emotes (hold)" }, { "Tab", "Scores" }, { "Esc / F10", "Menu / leave" } };
+    static readonly string[,] Keys = { { "W A S D", "Run" }, { "Space", "Jump" }, { "Shift", "Walk (steadier aim)" }, { "Ctrl", "Crouch (fits one-block gaps)" }, { "Left click", "Shoot, bonk, build, throw" }, { "Right click / Q", "Grapple (hold)" }, { "Right click on Sniper", "Scope" }, { "1   2   3-7", "Bat, gun, items" }, { "R", "Reload" }, { "B", "Shop, next to the shop sheep" }, { "T", "Emotes (hold)" }, { "Tab", "Scores" }, { "Esc / F10", "Menu / leave" } };
     void Controls() {
         int n = Keys.GetLength(0); var r = Sheet("CONTROLS", 560, 148 + n * 32); 
         for (int i = 0; i < n; i++) { float y = r.y + 64 + i * 32; if (i % 2 == 0) Fill(new Rect(r.x + 20, y, r.width - 40, 32), new Color(1, 1, 1, .06f)); Txt(new Rect(r.x + 34, y, 220, 32), Keys[i, 0], 18, Color.yellow, TextAnchor.MiddleLeft); Txt(new Rect(r.x + 250, y, 290, 32), Keys[i, 1], 18, Color.white, TextAnchor.MiddleLeft); }

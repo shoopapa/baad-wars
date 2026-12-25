@@ -59,7 +59,7 @@ public static class Emotes {
 
     // ---------- the local player's emote ----------
     static bool Can(PlayerInfo me) => me != null && (G.phase == Phase.Lobby || UI.Party || (G.phase == Phase.Playing && me.alive));
-    public static void Play(int id) { var me = G.Me; if (!Can(me) || Get(id) == null) return; me.emote = id; me.emoteAt = Time.time; Net.ToServer(Msg.Emote, id); }
+    public static void Play(int id) { var me = G.Me; if (!Can(me) || Get(id) == null) return; if (G.phase == Phase.Playing && !PlayerCtl.I.RoomToStand) { Sfx.Play2D("nope"); return; } me.emote = id; me.emoteAt = Time.time; Net.ToServer(Msg.Emote, id); }
     public static void Stop() { var me = G.Me; if (me == null || me.emote < 0) return; me.emote = -1; Net.ToServer(Msg.Emote, -1); }
     public static void Tick() { var me = G.Me; if (me == null || me.emote < 0) return; var e = Get(me.emote); if (!Can(me) || e == null || (e.len > 0 && Time.time > me.emoteAt + e.len)) Stop(); }
 }

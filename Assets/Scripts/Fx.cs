@@ -79,10 +79,10 @@ public static class Fx {
         }
     }
 
-    public static void Ragdoll(Vector3 pos, float yaw, int team, Vector3 vel) {
+    public static void Ragdoll(Vector3 pos, float yaw, int team, Vector3 vel, bool low = false) { // low: they were crouching, maybe under a roof
         var c = G.TeamColors[Mathf.Clamp(team, 0, 3)]; var d = Color.Lerp(c, Color.black, .35f); var rot = Quaternion.Euler(0, yaw, 0);
         GameObject Part(PrimitiveType t, Vector3 off, Vector3 size, Color col, float mass) {
-            var o = G.Prim(t, null, pos + rot * off, size, col); o.name = "Ragdoll"; o.layer = 2; o.transform.rotation = rot; // layer 2: never blocks shots
+            if (low) off.y *= .55f; var o = G.Prim(t, null, pos + rot * off, size, col); o.name = "Ragdoll"; o.layer = 2; o.transform.rotation = low ? rot * Quaternion.Euler(80, 0, 0) : rot; // layer 2: never blocks shots
             var rb = o.AddComponent<Rigidbody>(); rb.mass = mass; rb.linearVelocity = vel + Random.insideUnitSphere * 2.5f + Vector3.up * 2; rb.angularVelocity = Random.insideUnitSphere * 14; Object.Destroy(o, 6); return o;
         }
         var body = Part(PrimitiveType.Capsule, new Vector3(0, 1, 0), new Vector3(.7f, .75f, .65f), c, 3);
