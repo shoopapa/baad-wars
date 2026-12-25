@@ -9,9 +9,9 @@ public enum Phase { Menu, Lobby, Playing, Over }
 // C->S messages are sent with Net.ToServer(msg,args). S->C with Net.ToAll(msg,args) (server only).
 public enum Msg : byte {
     // client -> server
-    Hello, State, Hit, HitBlock, HitBed, Place, Fire, Throw, Explode, Buy, Collect, Fell, Start, Shear, Teleported, PickMap, PickTeam, Skin, Emote, End, Kick, Ready,
+    Hello, State, Hit, HitBlock, HitBed, Place, Fire, Throw, Explode, Buy, Collect, Fell, Start, Shear, Teleported, PickMap, PickTeam, Skin, Emote, End, Kick, Ready, SetRules,
     // server -> client
-    Welcome, Player, Left, PhaseSet, Team, BlockSet, BedHp, Feed, Knock, Respawn, Drop, DropGone, Hurt, Banner, Countdown, Kicked, Notice, Readies, Link
+    Welcome, Player, Left, PhaseSet, Team, BlockSet, BedHp, Feed, Knock, Respawn, Drop, DropGone, Hurt, Banner, Countdown, Kicked, Notice, Readies, Link, Rules
 }
 
 public enum Mode { Battle, Campaign } // Campaign is only a socket so far, see Campaign.cs
@@ -30,7 +30,7 @@ public class PlayerInfo {
     public readonly Track net = new Track(); // the way they went lately, as told over the network. Empty for whoever this machine moves itself
     public bool Invuln => Time.time < invulnUntil;
 }
-public class TeamInfo { public bool bed = true; public int bedHp = 100; public int sharp, armor, forge, boots, wool; } // upgrade levels
+public class TeamInfo { public bool playing = true; public bool bed = true; public int bedHp = 100; public int sharp, armor, forge, boots, wool; } // playing: false for a team with nobody in it, when bots are off. Then upgrade levels
 
 public class MapInfo {
     public string name; public Transform root;
@@ -62,6 +62,10 @@ public static class G {
     public static readonly int[] MapTeams = { 4, 4, 4, 2 }; // teams per map; two-team maps use RED and BLUE
     public static int TeamCount => MapTeams[Mathf.Clamp(mapIndex, 0, MapTeams.Length - 1)];
 
+    /// Teams in this match. Fewer than TeamCount when bots are off and nobody picked a team.
+    public static int TeamsIn { get { int n = 0; for (int t = 0; t < TeamCount; t++) if (teams[t].playing) n++; return n; } }
+    /// Nobody to fight: bots are off and everyone is on one team. It never ends by itself and nothing explodes.
+    public static bool Practice => mode == Mode.Battle && phase == Phase.Playing && TeamsIn < 2;
     public static Phase phase = Phase.Menu; public static Mode mode;
     public static int mapIndex; public static MapInfo map;
     public static int myId = -1;
@@ -123,6 +127,7 @@ public static class G {
     public static int Price(PlayerInfo p, ShopEntry e) => e.cat == Cat.Team ? e.price * Mathf.Min(3, TeamLevel(p.team, e.upgrade) + 1) : e.price;
     /// The one set of shop rules, used by the host, the shop screen and the bots.
     public static BuyState CanBuy(PlayerInfo p, ShopEntry e) {
+        if (e.cat == Cat.Ranged && !BattleRules.Now.Guns) return BuyState.Locked;
         if (e.cat == Cat.Melee || e.cat == Cat.Ranged) { int lv = e.cat == Cat.Melee ? MeleeLevel(p) : RangedLevel(p); if (e.tier <= lv) return BuyState.Owned; if (e.tier > lv + 1) return BuyState.Locked; }
         if (e.cat == Cat.Team && TeamLevel(p.team, e.upgrade) >= 3) return BuyState.Owned;
         if (e.upgrade == "heal" && p.hp >= 100) return BuyState.Full;

@@ -32,7 +32,7 @@ public partial class UI {
 
     void DrawPause() {
         Fill(new Rect(0, 0, W, H), new Color(.05f, .03f, .1f, .72f));
-        switch (page) { case "settings": Settings(); break; case "controls": Controls(); break; case "players": Players(); break; case "ask": AskPage(); break; default: PauseMain(); break; }
+        switch (page) { case "settings": Settings(); break; case "controls": Controls(); break; case "players": Players(); break; case "ask": AskPage(); break; case "rules": RulesPage(); break; default: PauseMain(); break; }
     }
     Rect Sheet(string title, float w, float h) { var r = new Rect(W / 2 - w / 2, H / 2 - h / 2, w, h); Box(r, new Color(.2f, .18f, .3f)); Txt(new Rect(r.x, r.y + 14, w, 40), title, 30, Color.yellow); return r; }
     void Back(Rect r) { if (Btn(new Rect(r.x + 30, r.yMax - 66, r.width - 60, 46), back == "" ? "DONE" : "BACK", Go, 21)) { SaveSettings(); GoBack(); } }
@@ -45,11 +45,11 @@ public partial class UI {
         if (host) {
             Txt(new Rect(x, y, w, 22), "YOU'RE THE HOST", 14, Color.yellow, TextAnchor.MiddleLeft); y += 26;
             if (match) {
-                if (Btn(new Rect(x, y, half, 50), "RESTART MATCH", Orange, 17)) Ask("RESTART THE MATCH?", "Same map and teams. Everyone loses their gear and kills.", "RESTART", () => Net.ToServer(Msg.End, true));
+                if (Btn(new Rect(x, y, half, 50), "RESTART MATCH", Orange, 17)) Ask("RESTART THE MATCH?", "Same map and teams. Everyone loses their gear and kills." + (BattleRules.Next.Code != BattleRules.Now.Code ? " Your new match settings start too." : ""), "RESTART", () => Net.ToServer(Msg.End, true));
                 if (G.phase == Phase.Over) { if (Btn(new Rect(x + half + 10, y, half, 50), "TO THE LOBBY", Orange, 17)) { ClosePause(); Net.ToServer(Msg.Ready); return; } }
                 else if (Btn(new Rect(x + half + 10, y, half, 50), "END MATCH", Orange, 17)) Ask("END THE MATCH?", "Nobody wins, and everyone goes back to the lobby.", "END IT", () => Net.ToServer(Msg.End, false)); y += 60;
             }
-            if (Btn(new Rect(x, y, w, 50), Friends == 0 ? "PLAYERS" : $"PLAYERS ({Friends + 1})", Orange, 19)) Page("players"); y += 62;
+            if (Btn(new Rect(x, y, half, 50), "MATCH SETTINGS", Orange, 17)) Page("rules"); if (Btn(new Rect(x + half + 10, y, half, 50), Friends == 0 ? "PLAYERS" : $"PLAYERS ({Friends + 1})", Orange, 17)) Page("players"); y += 62;
         }
         y += 8; if (Btn(new Rect(x, y, w, 50), "LEAVE GAME", Bad, 20)) AskLeave(); y += 60;
         if (Btn(new Rect(x, y, w, 40), "QUIT TO DESKTOP", Grey, 16)) Ask("QUIT TO DESKTOP?", Net.isHost && Friends > 0 ? "You're the host, so this ends the game for everyone." : "The sheep will remember this.", "QUIT", Application.Quit);

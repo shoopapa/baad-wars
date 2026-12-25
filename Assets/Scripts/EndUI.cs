@@ -16,7 +16,7 @@ public partial class UI {
     void Splash(float t) {
         float cx = W / 2, cy = 300, k = Mathf.Clamp01(t / .28f), slam = Mathf.Lerp(3.4f, 1, k * k), shake = t > .28f ? Mathf.Exp(-(t - .28f) * 7) * 14 : 0; var c = new Vector2(cx + Mathf.Sin(t * 90) * shake, cy + Mathf.Cos(t * 77) * shake);
         Fill(new Rect(0, 0, W, H), new Color(.05f, .03f, .1f, .5f * k)); if (Won) for (int i = 0; i < 12; i++) { Tilt(new Vector2(cx, cy), i * 30 + t * 14); Fill(new Rect(cx, cy - 26, W, 52), new Color(1, .85f, .3f, .1f * k)); } GUI.matrix = baseM;
-        string big = Won ? "TOP OF THE FLOCK!" : MyPlace > 1 ? "YOU CAME #" + MyPlace : EndTitle, small = Won ? G.TeamNames[G.winner] + " TEAM WINS" : MyPlace > 1 ? "out of " + G.TeamCount + " teams" : G.winner == Game.BOTS_WON ? "Every human got baa'd" : "Everyone is a kebab";
+        string big = Won ? "TOP OF THE FLOCK!" : MyPlace > 1 ? "YOU CAME #" + MyPlace : EndTitle, small = Won ? G.TeamNames[G.winner] + " TEAM WINS" : MyPlace > 1 ? "out of " + G.TeamsIn + " teams" : G.winner == Game.BOTS_WON ? "Every human got baa'd" : "Everyone is a kebab";
         Tilt(c, -4, slam); Fill(new Rect(cx - W, cy - 78, W * 2, 156), new Color(Dark.r, Dark.g, Dark.b, .85f * k)); Fill(new Rect(cx - W, cy - 84, W * 2, 6), Won ? Color.yellow : Pink); Fill(new Rect(cx - W, cy + 78, W * 2, 6), Won ? Color.yellow : Pink); Txt(new Rect(cx - W / 2, cy - 78, W, 156), big, 92, Won ? Color.yellow : Color.white); GUI.matrix = baseM;
         float s = Mathf.Clamp01((t - .5f) / .3f); if (s > 0) Txt(new Rect((1 - s) * (1 - s) * -W, 420, W, 50), small, 34, Won ? EndColor : Cream);
         if (!Won && G.winner >= 0 && t > 1) Txt(new Rect(0, 470, W, 36), EndTitle, 24, EndColor);
@@ -35,12 +35,12 @@ public partial class UI {
             var s = cam.WorldToScreenPoint(at); if (s.z < .5f) continue; float k = Screen.height / H, x = s.x / k, y = H - s.y / k; int i = stars.IndexOf(p), fs = i == 0 ? 22 : i > 0 ? 18 : 14; float half = p.name.Length * fs * .31f + 4; if (x - half < 16 + 236 || x + half > W - 16 - 296) continue; // never half under a panel
             if (i == 0) { half = Mathf.Max(half, 50) + 8; Round(new Rect(x - half, y - 31, half * 2, 46), new Color(Dark.r, Dark.g, Dark.b, .8f), 14); Txt(new Rect(x - 110, y - 31, 220, 20), "TOP SHEEP", 13, Color.yellow); } Txt(new Rect(x - 110, y - 14, 220, 26), p.name, fs, p.id == G.myId ? Color.yellow : i >= 0 ? Color.white : Cream);
         }
-        Title(52, EndTitle, 60, EndColor); Round(new Rect(cx - 160, 98, 320, 32), new Color(Dark.r, Dark.g, Dark.b, .88f), 16); Txt(new Rect(0, 100, W, 28), Won ? "You are the least bad sheep" : MyPlace > 1 ? $"You came #{MyPlace} of {G.TeamCount}" : G.winner == Game.BOTS_WON ? "Every human got baa'd" : "Everyone is a kebab", 20, Cream);
+        Title(52, EndTitle, 60, EndColor); Round(new Rect(cx - 160, 98, 320, 32), new Color(Dark.r, Dark.g, Dark.b, .88f), 16); Txt(new Rect(0, 100, W, 28), Won ? "You are the least bad sheep" : MyPlace > 1 ? $"You came #{MyPlace} of {G.TeamsIn}" : G.winner == Game.BOTS_WON ? "Every human got baa'd" : "Everyone is a kebab", 20, Cream);
         // left: your match, then the awards
         const float L = 236; float lx = 16 - (1 - slide) * (L + 40);
         if (me != null) {
             Box(new Rect(lx, 150, L, 206), Panel); Fill(new Rect(lx + 4, 154, L - 8, 32), G.TeamColors[T(me)]); Txt(new Rect(lx, 154, L, 32), "YOUR MATCH", 18, Color.white);
-            Txt(new Rect(lx + 14, 192, 92, 62), MyPlace > 0 ? "#" + MyPlace : "OUT", MyPlace > 0 ? 50 : 32, MyPlace == 1 ? Color.yellow : Color.white); Txt(new Rect(lx + 108, 192, L - 120, 62), $"of {G.TeamCount} teams\n{Clock(G.overAt - G.matchStart)} long", 15, Cream, TextAnchor.MiddleLeft);
+            Txt(new Rect(lx + 14, 192, 92, 62), MyPlace > 0 ? "#" + MyPlace : "OUT", MyPlace > 0 ? 50 : 32, MyPlace == 1 ? Color.yellow : Color.white); Txt(new Rect(lx + 108, 192, L - 120, 62), $"of {G.TeamsIn} teams\n{Clock(G.overAt - G.matchStart)} long", 15, Cream, TextAnchor.MiddleLeft);
             Stat(lx, 258, "KILLS", Count(me.kills, t, .5f)); Stat(lx, 288, "BEDS BROKEN", Count(me.beds, t, .8f)); Stat(lx, 318, "DEATHS", Count(me.deaths, t, 1.1f));
         }
         var awards = new List<(string, string)>(); void Award(string n, System.Func<PlayerInfo, int> by) { var b = G.players.Values.OrderByDescending(by).ThenBy(p => p.bot).ThenBy(p => p.id).FirstOrDefault(); if (b != null && by(b) > 0) awards.Add((n, b.name + "  x" + by(b))); }

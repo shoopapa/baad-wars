@@ -58,7 +58,8 @@ public partial class UI {
 
         float gap = 16, inner = pw - pad * 2 - gap * 2, cw = inner * .29f, uw = inner * .42f, top = y + 66;
         Ladder(new Rect(x + pad, top, cw, 0), Cat.Melee, "Melee", "1", G.MeleeLevel(me), G.Melee.Length, me);
-        Ladder(new Rect(x + pad + cw + gap, top, cw, 0), Cat.Ranged, "Ranged", "2", G.RangedLevel(me), G.Ranged.Length, me);
+        if (!BattleRules.Now.Guns) { var no = new Rect(x + pad + cw + gap, top + 38, cw, 322); Head(new Rect(no.x, top, cw, 0), Cat.Ranged, "Ranged", null, ""); Round(no, new Color(.12f, .12f, .18f), 10); Lbl(new Rect(no.x, no.y + 125, cw, 30), "No guns this match", 19, Color.white, TextAnchor.MiddleCenter); Lbl(new Rect(no.x, no.y + 155, cw, 24), "The host switched them off", 13, Soft, TextAnchor.MiddleCenter, false); }
+        else Ladder(new Rect(x + pad + cw + gap, top, cw, 0), Cat.Ranged, "Ranged", "2", G.RangedLevel(me), G.Ranged.Length, me);
         Utility(new Rect(x + pad + (cw + gap) * 2, top, uw, 0), me);
         Team(new Rect(x + pad, y + 462, pw - pad * 2, 0), me);
         Lbl(new Rect(x + pad, y + 584, pw - pad * 2, 22), "Number keys buy too. Dying drops you one tier in Melee and Ranged, but you always keep your first upgrade.", 13, Soft, TextAnchor.MiddleCenter, false);

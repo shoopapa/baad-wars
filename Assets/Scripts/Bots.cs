@@ -10,6 +10,19 @@ public class Bots : MonoBehaviour {
         public PlayerInfo foe; public float scanAt, reactAt, nextShot, foeSpeed, strafe = 1, strafeAt; public int burst;
         public float buyAt, bedAt, throwAt, fellAt, buildAt, buildShow, alarmAt; public bool defending; public Vector3 buildLook;
     }
+    /// How good they are. The numbers here are Normal.
+    class Skill {
+        public float react0 = .35f, react1 = .8f, pause0 = .4f, pause1 = .9f, rate = .35f, aim = 1, head = .08f; public int burst0 = 2, burst1 = 5; // guns: how soon they notice you, how long they stop between bursts, share of the gun's fire rate, chance to hit
+        public float batEvery = .7f, bat = 20, bedEvery = .6f, bed = 6, buy0 = 1.5f, buy1 = 3, first0 = 5, first1 = 12, throw0 = 6, throw1 = 14, leap0 = 2, leap1 = 5, speed = 5.6f, raid = 50, idle = .22f; // raid: seconds before they come for beds. idle: how often they just hang around
+    }
+    static readonly Skill[] Skills = { // same order as Rule.Skill in MatchRules.cs
+        new Skill { react0 = .8f, react1 = 1.6f, pause0 = .8f, pause1 = 1.7f, rate = .25f, aim = .55f, head = .02f, burst1 = 4, batEvery = 1.1f, bat = 14, bedEvery = .9f, bed = 5, buy0 = 3, buy1 = 6, first0 = 15, first1 = 30, throw0 = 14, throw1 = 28, leap0 = 3, leap1 = 7, speed = 4.8f, raid = 80, idle = .35f },
+        new Skill(),
+        new Skill { react0 = .18f, react1 = .42f, pause0 = .2f, pause1 = .5f, rate = .5f, aim = 1.45f, head = .14f, burst0 = 3, burst1 = 7, batEvery = .55f, bat = 28, bedEvery = .5f, bed = 10, buy0 = .8f, buy1 = 1.6f, throw0 = 4, throw1 = 10, leap0 = 1.2f, leap1 = 3, speed = 6.4f, raid = 35, idle = .12f },
+        new Skill { react0 = .05f, react1 = .15f, pause0 = .05f, pause1 = .2f, rate = .8f, aim = 2.4f, head = .25f, burst0 = 6, burst1 = 12, batEvery = .42f, bat = 40, bedEvery = .4f, bed = 16, buy0 = .4f, buy1 = .8f, first0 = 2, first1 = 5, throw0 = 2.5f, throw1 = 6, leap0 = .5f, leap1 = 1.5f, speed = 7.5f, raid = 15, idle = .05f },
+    };
+    public static int[] TestSkill; // tests only: a skill per team, to let them fight each other
+    static Skill S(PlayerInfo p) => Skills[TestSkill != null ? TestSkill[p.team] : BattleRules.Now[Rule.Skill]];
     static Bots I;
     static readonly RaycastHit[] hits = new RaycastHit[32];
     readonly Dictionary<int, Brain> brains = new Dictionary<int, Brain>();
@@ -27,7 +40,7 @@ public class Bots : MonoBehaviour {
             if (!p.alive) { if (brains.Remove(p.id)) p.grappling = false; continue; }   // fresh brain on respawn
             if (!brains.TryGetValue(p.id, out var b)) {
                 float now = Time.time;
-                brains[p.id] = b = new Brain { nextLeap = now + Random.Range(1f, 4f), buyAt = now + Random.Range(1f, 3f), throwAt = now + Random.Range(5f, 12f), stuckAt = now };
+                brains[p.id] = b = new Brain { nextLeap = now + Random.Range(1f, 4f), buyAt = now + Random.Range(1f, 3f), throwAt = now + Random.Range(S(p).first0, S(p).first1), stuckAt = now };
                 p.grappling = false;
             }
             Think(p, b, Mathf.Min(Time.deltaTime, .05f));
@@ -49,7 +62,7 @@ public class Bots : MonoBehaviour {
     void Think(PlayerInfo p, Brain b, float dt) {
         float now = Time.time;
         if (p.pos.y < G.map.voidY) { if (now > b.fellAt) { b.fellAt = now + 1f; Net.ServerFrom(p.id, Msg.Fell); } return; }
-        if (now >= b.buyAt) { b.buyAt = now + Random.Range(1.5f, 3f); TryBuy(p); }
+        if (now >= b.buyAt) { b.buyAt = now + Random.Range(S(p).buy0, S(p).buy1); TryBuy(p); }
         if (now >= b.scanAt) { b.scanAt = now + .2f; Scan(p, b); }
         if (now >= b.goalUntil) PickGoal(p, b);
         Vector3 moved = b.leaping ? Leap(p, b, dt) : Walk(p, b, dt);
@@ -100,7 +113,7 @@ public class Bots : MonoBehaviour {
             if (missing > 0) { bool wool = p.items[(int)Item.Wool] > 0; b.goal = (wool ? BedSide(team, 3.8f) : m.gen[team]) + jitter; b.goalUntil = now + (wool ? 2.5f : 1.5f); return; }
             if (Guard(p)) { b.goal = (r < .4f ? m.gen[team] : BedSide(team, Random.Range(3.5f, 6f))) + jitter; b.goalUntil = now + Random.Range(3f, 6f); return; }
         }
-        if (Time.time - G.matchStart < 50f + p.id % 5 * 2f || r < .22f) { Wander(p, b); return; }
+        if (Time.time - G.matchStart < S(p).raid + p.id % 5 * 2f || r < S(p).idle) { Wander(p, b); return; }
         if (r < .45f && m.diamonds.Count > 0) { b.goal = m.diamonds[Random.Range(0, m.diamonds.Count)]; return; }
         float best = 1e9f; bool any = false;
         for (int t = 0; t < G.TeamCount; t++) {
@@ -147,7 +160,7 @@ public class Bots : MonoBehaviour {
             if (!ground) return dir;
         } else { b.vy = 0; p.pos.y = Mathf.MoveTowards(p.pos.y, g.point.y, 10f * dt); }
 
-        float speed = 5.6f * (1f + .08f * G.teams[p.team].boots), goalDist = Flat(b.goal - p.pos).magnitude;
+        float speed = S(p).speed * (1f + .08f * G.teams[p.team].boots), goalDist = Flat(b.goal - p.pos).magnitude;
         if (b.foe != null) {
             if (now > b.strafeAt) { b.strafeAt = now + Random.Range(.5f, 1.4f); b.strafe = Random.value < .5f ? -1 : 1; }
             Vector3 f = Flat(b.foe.pos - p.pos); float fd = f.magnitude; f = f.normalized;
@@ -199,7 +212,7 @@ public class Bots : MonoBehaviour {
         b.leapT += dt / b.leapDur; float t = Mathf.Clamp01(b.leapT);
         p.pos = Vector3.Lerp(b.from, b.to, t) + Vector3.up * (b.leapH * 4f * t * (1f - t));
         if (t > .75f) p.grappling = false;
-        if (t >= 1f) { b.leaping = false; b.hasNode = false; b.bestDist = 1e9f; b.stuckAt = Time.time; b.nextLeap = Time.time + Random.Range(2f, 5f); p.grappling = false; }
+        if (t >= 1f) { b.leaping = false; b.hasNode = false; b.bestDist = 1e9f; b.stuckAt = Time.time; b.nextLeap = Time.time + Random.Range(S(p).leap0, S(p).leap1); p.grappling = false; }
         return Flat(b.to - b.from).normalized;
     }
 
@@ -222,19 +235,19 @@ public class Bots : MonoBehaviour {
             float d = (e.pos - p.pos).magnitude; if (e == threat[p.team]) d *= .4f; if (d < bd && !Blocked(Eye(p), Chest(e))) { bd = d; best = e; } // whoever is at our bed comes first
         }
         if (best != null && best == b.foe) b.foeSpeed = (best.pos - b.foeLast).magnitude / .2f;
-        else if (best != null) { b.reactAt = Time.time + Random.Range(.35f, .8f); b.burst = Random.Range(2, 5); b.foeSpeed = 0; }
+        else if (best != null) { b.reactAt = Time.time + Random.Range(S(p).react0, S(p).react1); b.burst = Random.Range(S(p).burst0, S(p).burst1); b.foeSpeed = 0; }
         b.foe = best; if (best != null) b.foeLast = best.pos;
     }
 
     void Fight(PlayerInfo p, Brain b, float dt, Vector3 moved) {
-        float now = Time.time; var foe = b.foe;
+        float now = Time.time; var foe = b.foe; var sk = S(p);
         if (foe != null && (!foe.alive || foe.Invuln || !G.players.ContainsKey(foe.id))) foe = b.foe = null;
 
         int bed = -1;
         for (int t = 0; t < G.TeamCount; t++) if (t != p.team && G.teams[t].bed && (G.map.bed[t] - p.pos).magnitude < 4f) bed = t;
         if (bed >= 0 && now >= b.bedAt) { // wool in the way has to be broken first, same as for people
-            b.bedAt = now + .6f; var to = G.map.bed[bed] + Vector3.up * .4f - Eye(p); var wool = World(Eye(p), to.normalized, to.magnitude, out var wh) ? wh.collider.GetComponentInParent<BlockTag>() : null;
-            if (wool) Net.ServerFrom(p.id, Msg.HitBlock, wool.cell, 1f); else Net.ServerFrom(p.id, Msg.HitBed, bed, 6f);
+            b.bedAt = now + sk.bedEvery; var to = G.map.bed[bed] + Vector3.up * .4f - Eye(p); var wool = World(Eye(p), to.normalized, to.magnitude, out var wh) ? wh.collider.GetComponentInParent<BlockTag>() : null;
+            if (wool) Net.ServerFrom(p.id, Msg.HitBlock, wool.cell, 1f); else Net.ServerFrom(p.id, Msg.HitBed, bed, sk.bed);
         }
 
         Vector3 look = foe != null ? Chest(foe) - Eye(p) : bed >= 0 ? G.map.bed[bed] + Vector3.up * .4f - Eye(p) : now < b.buildShow ? b.buildLook - Eye(p) : moved;
@@ -249,17 +262,17 @@ public class Bots : MonoBehaviour {
         Vector3 dir = look.normalized, from = Eye(p) + dir * .5f, chest = Chest(foe);
         if (gun == Item.Bat) {
             if (dist > 2.8f) return;
-            b.nextShot = now + .7f; Net.ServerFrom(p.id, Msg.Fire, (int)Item.Bat, from, chest);
-            Net.ServerFrom(p.id, Msg.Hit, foe.id, 20f, false, (int)Item.Bat, dir); return;
+            b.nextShot = now + sk.batEvery; Net.ServerFrom(p.id, Msg.Fire, (int)Item.Bat, from, chest);
+            Net.ServerFrom(p.id, Msg.Hit, foe.id, sk.bat, false, (int)Item.Bat, dir); return;
         }
-        if (now >= b.throwAt && dist > 7f && dist < 32f) { b.throwAt = now + Random.Range(6f, 14f); if (TryThrow(p, foe)) { b.nextShot = now + .8f; return; } }
+        if (now >= b.throwAt && dist > 7f && dist < 32f) { b.throwAt = now + Random.Range(sk.throw0, sk.throw1); if (TryThrow(p, foe)) { b.nextShot = now + .8f; return; } }
 
-        var gs = G.Gun(gun); b.nextShot = now + 60f / gs.rpm / .35f;
-        if (--b.burst <= 0) { b.burst = Random.Range(2, 5); b.nextShot += Random.Range(.4f, .9f); }
+        var gs = G.Gun(gun); b.nextShot = now + 60f / gs.rpm / sk.rate;
+        if (--b.burst <= 0) { b.burst = Random.Range(sk.burst0, sk.burst1); b.nextShot += Random.Range(sk.pause0, sk.pause1); }
         if (dist > gs.range) return;
-        float chance = Mathf.Lerp(.36f, .08f, Mathf.InverseLerp(5f, 40f, dist)) * (1f - .4f * Mathf.Clamp01(b.foeSpeed / 9f));
+        float chance = Mathf.Lerp(.36f, .08f, Mathf.InverseLerp(5f, 40f, dist)) * (1f - .4f * Mathf.Clamp01(b.foeSpeed / 9f)) * sk.aim;
         if (Random.value < chance && !Blocked(Eye(p), chest)) {
-            bool head = Random.value < .08f;
+            bool head = Random.value < sk.head;
             float dmg = gs.dmg * (gs.pellets > 1 ? Mathf.Max(1, Mathf.Round(gs.pellets * Mathf.Lerp(.7f, .15f, dist / 25f))) : 1) * (head ? gs.head : 1f);
             Net.ServerFrom(p.id, Msg.Fire, (int)gun, from, head ? foe.pos + Vector3.up * 1.65f : chest);
             Net.ServerFrom(p.id, Msg.Hit, foe.id, dmg, head, (int)gun, dir);

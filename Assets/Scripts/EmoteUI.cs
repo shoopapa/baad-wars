@@ -45,7 +45,7 @@ public partial class UI {
         for (int t = 0; t < teams; t++) {
             float y = 60 + t * (h + 8); bool mineTeam = G.Me != null && G.Me.team == t; var r = new Rect(16, y, L, h); if (mineTeam) Fill(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), Color.yellow); Box(r, Panel); Fill(new Rect(20, y + 4, L - 8, 30), G.TeamColors[t]);
             Txt(new Rect(28, y + 4, 120, 30), G.TeamNames[t], 19, Color.white, TextAnchor.MiddleLeft); if (mineTeam) Txt(new Rect(130, y + 4, L - 32 - 100, 30), "YOU", 14, Color.white, TextAnchor.MiddleRight); else if (Btn(new Rect(L - 66, y + 7, 72, 24), "JOIN", Go, 13)) Net.ToServer(Msg.PickTeam, t);
-            int n = 0, rows = teams == 2 ? 10 : 5; foreach (var p in all) if (p.team == t && n < rows) Txt(new Rect(28, y + 36 + 19.5f * n++, L - 24, 20), p.name, 15, p.id == G.myId ? Color.yellow : Color.white, TextAnchor.MiddleLeft); if (n == 0) Txt(new Rect(28, y + 40, L - 24, 20), "just bots", 14, Cream, TextAnchor.MiddleLeft);
+            int n = 0, rows = teams == 2 ? 10 : 5; foreach (var p in all) if (p.team == t && n < rows) Txt(new Rect(28, y + 36 + 19.5f * n++, L - 24, 20), p.name, 15, p.id == G.myId ? Color.yellow : Color.white, TextAnchor.MiddleLeft); if (n == 0) Txt(new Rect(28, y + 40, L - 24, 20), BattleRules.Next.TeamFill > 0 ? "just bots" : "empty, sits this one out", 14, Cream, TextAnchor.MiddleLeft);
         }
         Txt(new Rect(16, 12, L + 60, 26), "Your IP: " + Net.LocalIP, 17, Color.yellow, TextAnchor.MiddleLeft);
         // right: maps, how to
@@ -61,7 +61,7 @@ public partial class UI {
         if (Btn(new Rect(bx + 310, 640, 110, 64), "OUTFITS", new Color(.6f, .4f, .9f), 17)) { OpenWardrobe(); return; }
         if (Btn(new Rect(bx + 430, 640, 100, 64), "EMOTE\n(hold T)", new Color(.95f, .6f, .2f), 16)) OpenWheel(true);
         if (Btn(new Rect(W - 212, 664, 90, 40), "MENU", Lilac, 17)) OpenPause(); if (Btn(new Rect(W - 116, 664, 100, 40), "LEAVE", Bad, 17)) { AskLeave(); return; }
-        Txt(new Rect(0, 606, W, 28), Net.status, 16, Color.yellow); if (going) { Title(210, count > .5f ? Mathf.CeilToInt(count - .5f).ToString() : "BAA!", 150, Color.yellow); }
+        RulesStrip(cx, L); Txt(new Rect(0, 544, W, 26), Net.status, 16, Color.yellow); if (going) { Title(210, count > .5f ? Mathf.CeilToInt(count - .5f).ToString() : "BAA!", 150, Color.yellow); }
     }
 
     /// -autolobby -testemotes dir: photographs the lobby, every wheel and every emote; then a match, seen from outside and from your own body.

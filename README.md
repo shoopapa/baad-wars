@@ -41,6 +41,24 @@ Everyone needs to be on the same Wi-Fi or home network. Guest, school and office
 3. Not in the list? Type the host's IP (the host sees it in the lobby) and press **JOIN**.
 4. The host presses **START THE VIOLENCE**.
 
+### Match settings
+
+In the lobby, the host can press **CHANGE** next to **MATCH SETTINGS** (also in the Esc menu). Everyone sees the choices, only the host can change them. They start with the next match and are kept for next time. **BACK TO NORMAL** undoes everything.
+
+| Setting | Choices |
+|---|---|
+| Bots | none, or fill every team up to 1, 2 (normal), 3 or 4 sheep |
+| Bot skill | Easy, Normal, Hard, Ewe're dead |
+| Respawn time | 2, 5 (normal) or 10 seconds |
+| Beds | Soft (5 hits with the first bat), Normal (10), Tough (20) |
+| Money speed | half, normal, double, five times |
+| Starting gear | Normal, Pocket money, Tooled up, Everything |
+| Timed events | Normal, Fast (twice as soon), Off |
+| Weapons | Everything, or No guns |
+| Gravity | Normal, Low |
+
+Shortcuts: **CHILL**, **CHAOS** and **SWEATY** set several at once. With no bots, empty teams sit the match out. If everyone is on one team, it's a practice match that runs until the host ends it.
+
 If the host has a newer version, your game updates itself when you join. If yours is the newer one, you host.
 Still stuck? Allow BaadWars in the host's firewall. It uses TCP 7787 and 7789, and UDP 7787 and 7788.
 
@@ -91,7 +109,8 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 |---|---|
 | `Core.cs` | guns, shop prices, shared types |
 | `Game.cs` | rules, events, match flow (`BED_TOUGH`, `OVER_TIME`) |
-| `Bots.cs` | bots: each team's first one guards the bed |
+| `MatchRules.cs`, `MatchRulesUI.cs` | match settings: every option, the shortcuts and what they do; the settings page and its tests. Respawn time lives here |
+| `Bots.cs` | bots: each team's first one guards the bed; `Skills` has the numbers for each bot skill |
 | `Maps.cs`, `Models.cs`, `Fx.cs` | islands, 3D models, effects |
 | `Audio.cs`, `AudioMix.cs`, `AudioSynth.cs` | playing sounds (`Sfx.Play("name", place)`), every sound's level and the mixer, the recipes that make the sounds and dance tunes |
 | `Skins.cs`, `Bodies.cs`, `WardrobeUI.cs` | clothes and hair, body shapes, the dress-up screen (add new items at the end of a list) |
@@ -101,6 +120,10 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 | `Net.cs`, `Sync.cs`, `Updates.cs` | playing over the network, where everybody is (30 times a second, smoothed), looking for updates here |
 | `Batch.cs`, `UICache.cs` | the two things that keep it fast, see below |
 | `PerfTest.cs` | `-testperf dir` measures every screen and map, `-testpix dir` takes the same pictures every time, `-testnet file seconds` logs how smoothly others move |
+
+**Testing match settings:** add these when starting the game. Tests keep their own saved settings, away from yours.
+- `-autolobby -testsettings dir` checks every setting. It waits for a second copy with `-autojoin 127.0.0.1 -testsettingsjoin dir`, and later for another one.
+- `-autolobby -testskill 4` lets bots of each skill fight the next one up, 4 matches each, then plays whole matches with odd settings. With `-batchmode -nographics` it runs without a window, much faster than real time.
 
 **Keeping it fast:**
 - Models are built from many small shapes. `Batch.Weld` turns things that never move into one mesh, `Batch.Kit` does it for a model that exists many times, `Batch.Joint` for a moving limb. Put the `Own` marker on anything that moves or disappears by itself, or it gets welded to the ground.

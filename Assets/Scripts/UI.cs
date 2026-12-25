@@ -143,7 +143,7 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
             Tilt(new Vector2(cx, 190), Mathf.Sin(Time.time * 5) * 2, 1 + Mathf.Abs(Mathf.Sin(Time.time * 6)) * .05f);
             Txt(new Rect(40, 120, W - 80, 140), G.banner, 50, Color.yellow, TextAnchor.MiddleCenter, true); GUI.matrix = baseM;
         }
-        if ((Input.GetKey(KeyCode.Tab) || lookScores) && !G.shopOpen) Scores(150);
+        if ((Input.GetKey(KeyCode.Tab) || lookScores || ShowScores) && !G.shopOpen) Scores(150);
     }
     readonly Dictionary<string, int> feedSizes = new Dictionary<string, int>();
     /// One line per message, so a long one gets smaller letters, down to where it still reads, before it runs into the clock.
@@ -215,21 +215,24 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
         }
     }
     void TopStrip() {
-        const float w = 124; float x = W / 2 - (G.TeamCount * (w + 5) - 5) / 2; // team colour, then its bed (with health when it's hurt), or how many sheep it has left
+        const float w = 124; float x = W / 2 - (G.TeamsIn * (w + 5) - 5) / 2; // team colour, then its bed (with health when it's hurt), or how many sheep it has left
         for (int t = 0; t < G.TeamCount; t++) {
+            if (!G.teams[t].playing) continue; // bots off and nobody in it
             int living = 0; foreach (var p in G.players.Values) if (p.team == t && !p.eliminated) living++;
-            bool bed = G.teams[t].bed, gone = living == 0; var r = new Rect(x + t * (w + 5), 10, w, 46);
+            bool bed = G.teams[t].bed, gone = living == 0; var r = new Rect(x, 10, w, 46); x += w + 5;
             if (G.Me != null && G.Me.team == t) Fill(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), Color.white);
             Box(r, gone ? Grey : G.TeamColors[t]); Txt(new Rect(r.x + 4, r.y, 70, 46), G.TeamNames[t], 14, gone ? new Color(1, 1, 1, .6f) : Color.white); var side = new Rect(r.xMax - 50, r.y + 4, 46, 38); Fill(side, new Color(.13f, .12f, .2f));
             if (gone) Txt(side, "OUT", 16, Bad); else if (!bed) { Txt(new Rect(side.x, side.y - 1, 46, 27), living.ToString(), 21, Color.white); Txt(new Rect(side.x, side.y + 21, 46, 15), "LEFT", 10, Cream); }
             else { float hp = Mathf.Clamp01(G.teams[t].bedHp / 100f); bool hurt = hp < 1; Pic(new Rect(side.x + 3, side.y + (hurt ? -3 : 0), 40, 38), bedPics[t], 1); if (hurt) { Fill(new Rect(side.x + 3, side.y + 29, 40, 7), Dark); Fill(new Rect(side.x + 4, side.y + 30, 38 * hp, 5), HpColor(hp)); } }
         }
         Txt(new Rect(0, 60, W, 28), Clock(Time.time - G.matchStart), 22, Color.white);
-        if (!string.IsNullOrEmpty(G.nextEvent)) Txt(new Rect(0, 86, W, 24), G.nextEvent + " in " + Clock(G.nextEventAt - Time.time), 17, Color.yellow);
+        if (G.Practice) Txt(new Rect(0, 86, W, 24), Net.isHost ? "Practice. End it from the Esc menu" : "Practice. The host can end it", 17, Color.yellow);
+        else if (!string.IsNullOrEmpty(G.nextEvent)) Txt(new Rect(0, 86, W, 24), G.nextEvent + " in " + Clock(G.nextEventAt - Time.time), 17, Color.yellow);
     }
     void Scores(float y) {
         var list = G.players.Values.OrderBy(p => p.team).ThenByDescending(p => p.kills).Take(16).ToList();
-        float x = W / 2 - 320; Box(new Rect(x, y, 640, 58 + list.Count * 26), Panel);
+        float x = W / 2 - 320, more = BattleRules.Now.Code == "" ? 0 : 38; Box(new Rect(x, y, 640, 58 + list.Count * 26 + more), Panel);
+        if (more > 0) Txt(new Rect(x + 20, y + 50 + list.Count * 26, 600, more), BattleRules.Now.Summary, 13, Color.yellow);
         Row(x, y + 10, "SHEEP", "KILLS", "DEATHS", "BEDS", Color.yellow);
         for (int i = 0; i < list.Count; i++) {
             var p = list[i]; float ry = y + 44 + i * 26; if (p.id == G.myId) Fill(new Rect(x + 6, ry, 628, 26), new Color(1, 1, 1, .15f));

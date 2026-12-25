@@ -245,11 +245,11 @@ public class PlayerCtl : MonoBehaviour {
         if (me.items[(int)lastGun] <= 0) lastGun = G.Ranged[tier - 1];
         if (Input.GetKeyDown(KeyCode.Alpha1)) Select(Item.Bat);
         if (Input.GetKeyDown(KeyCode.Alpha2)) {
-            if (G.Gun(held) == null) Select(lastGun);
+            if (me.items[(int)lastGun] <= 0) { } else if (G.Gun(held) == null) Select(lastGun);
             else { int at = System.Array.IndexOf(G.Ranged, held); for (int n = 1; n < G.Ranged.Length; n++) { var g = G.Ranged[(at - n + G.Ranged.Length) % G.Ranged.Length]; if (me.items[(int)g] > 0) { Select(g); break; } } }
         }
         for (int k = 0; k < 5; k++) if (Input.GetKeyDown(KeyCode.Alpha3 + k) && me.items[(int)Item.Wool + k] > 0) Select(Item.Wool + k);
-        var own = new List<Item> { Item.Bat, lastGun }; for (var i = Item.Wool; i < Item.Grapple; i++) if (me.items[(int)i] > 0) own.Add(i);
+        var own = new List<Item> { Item.Bat }; if (me.items[(int)lastGun] > 0) own.Add(lastGun); for (var i = Item.Wool; i < Item.Grapple; i++) if (me.items[(int)i] > 0) own.Add(i);
         float s = Input.mouseScrollDelta.y;
         if (Mathf.Abs(s) > .01f && own.Count > 0) { int at = Mathf.Max(0, own.IndexOf(held)); Select(own[(at + (s < 0 ? 1 : own.Count - 1)) % own.Count]); }
     }
