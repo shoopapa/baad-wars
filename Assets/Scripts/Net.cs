@@ -1,5 +1,6 @@
 // Tiny LAN netcode. The host is server + player. TCP (no-delay) for everything that must arrive, gathered and sent once a frame.
 // UDP on the same port number for where everybody is (see Sync.cs), and UDP broadcast for finding hosts. If UDP doesn't get through, positions go over TCP too.
+// Friends in a browser come in through WebHost.cs: a WebSocket carrying the same messages, positions included.
 using System; using System.Collections.Concurrent; using System.Collections.Generic; using System.IO; using System.Net; using System.Net.Sockets; using System.Text; using System.Threading;
 using UnityEngine;
 
@@ -35,9 +36,19 @@ public static class Net {
     class Conn {
         public int id = -1; public float killAt; public TcpClient c; public readonly BlockingCollection<byte[]> outq = new BlockingCollection<byte[]>(); public volatile bool dead; int waiting;
         public uint key; public EndPoint ep; public readonly IPAddress ip; public float heard = -9, fastUntil = -9; public readonly PeerClock clock = new PeerClock(); public string report = ""; // UDP side: key proves it's them, ep is where they are
-        public bool Backlog => waiting > 0; readonly MemoryStream now = new MemoryStream();
-        public Conn(TcpClient t) {
-            c = t; c.NoDelay = true; c.SendBufferSize = 32768; ip = ((IPEndPoint)c.Client.RemoteEndPoint).Address; var s = c.GetStream(); var r = new BufferedStream(s, 8192);
+        readonly MemoryStream now = new MemoryStream(); public readonly bool web;
+#if UNITY_WEBGL // the page's one connection. No threads here: the browser collects what comes in, Pump picks it up
+        public bool Backlog => Web.Backlog;
+        public void Pump() {
+            byte[] b; while (!dead && (b = Web.Next()) != null) for (int o = 0; o < b.Length;) { int n = 0, sh = 0, x; do { x = b[o++]; n |= (x & 127) << sh; sh += 7; } while (x > 127); var m = (Msg)b[o++]; var p = new byte[n]; Array.Copy(b, o, p, 0, n); o += n; inq.Enqueue((this, m, p)); }
+            if (!Web.Ready) Kill();
+        }
+        public void Flush() { if (dead || now.Length == 0) return; Web.Send(now.ToArray()); now.SetLength(0); }
+        public void Kill() { if (dead) return; dead = true; Web.Close(); gone.Enqueue(this); }
+#else
+        public bool Backlog => waiting > 0;
+        public Conn(TcpClient t, Stream s = null) {
+            c = t; web = s != null; c.NoDelay = true; c.SendBufferSize = 32768; ip = ((IPEndPoint)c.Client.RemoteEndPoint).Address; s = s ?? c.GetStream(); var r = new BufferedStream(s, 8192);
             new Thread(() => { try { foreach (var b in outq.GetConsumingEnumerable()) { s.Write(b, 0, b.Length); Interlocked.Add(ref waiting, -b.Length); } } catch { } Kill(); }) { IsBackground = true }.Start();
             new Thread(() => {
                 try {
@@ -46,14 +57,18 @@ public static class Net {
             }) { IsBackground = true }.Start();
         }
         static void Full(Stream s, byte[] b, int n) { int o = 0; while (o < n) { int k = s.Read(b, o, n - o); if (k <= 0) throw new IOException(); o += k; } }
-        public void Send(byte[] b) { if (!dead) now.Write(b, 0, b.Length); }
         public void Flush() { if (dead || now.Length == 0) return; var b = now.ToArray(); now.SetLength(0); bytes += b.Length; packets++; Interlocked.Add(ref waiting, b.Length); try { outq.Add(b); } catch { } }
         public void Kill() { if (dead) return; dead = true; try { outq.CompleteAdding(); c.Close(); } catch { } gone.Enqueue(this); }
+#endif
+        public void Send(byte[] b) { if (!dead) now.Write(b, 0, b.Length); }
     }
     static readonly ConcurrentQueue<(Conn, Msg, byte[])> inq = new ConcurrentQueue<(Conn, Msg, byte[])>();
     static readonly ConcurrentQueue<Conn> gone = new ConcurrentQueue<Conn>();
     static readonly Queue<(int, Msg, byte[])> local = new Queue<(int, Msg, byte[])>();
     static readonly List<Conn> conns = new List<Conn>(); static Conn server; static TcpListener listener; static UdpClient beacon, ear; static float nextBeacon; static int nextId;
+    static readonly ConcurrentQueue<(TcpClient, Stream)> knocks = new ConcurrentQueue<(TcpClient, Stream)>(); static bool opening;
+    /// Someone's browser is at the door. Called from WebHost's threads.
+    public static void Knock(TcpClient c, Stream s) => knocks.Enqueue((c, s));
     static volatile TcpClient pending; static volatile string pendingErr, pendingUpdate; static volatile int joinSeq;
 
     static byte[] Frame(Msg m, byte[] p) => Frame(m, p, p.Length);
@@ -67,11 +82,19 @@ public static class Net {
 
     public static void Host(string n) {
         Leave(); myName = n;
+#if UNITY_WEBGL // just you and the bots
+        isHost = true; nextId = 1; status = ""; G.myId = 0; Sync.Reset(); Game.I.ServerBegin(n);
+#else
         try { listener = new TcpListener(IPAddress.Any, PORT); listener.Start(); } catch (Exception e) { listener = null; status = "Can't host: " + e.Message; return; }
         try { beacon = Loader.CustomPort ? null : new UdpClient { EnableBroadcast = true }; } catch { beacon = null; }
-        isHost = true; nextId = 1; status = ""; G.myId = 0; Loader.Serve(true); Sync.Reset(); try { udp = Udp(); udp.Bind(new IPEndPoint(IPAddress.Any, PORT)); } catch (Exception e) { udp = null; Debug.LogWarning("Net: no UDP, " + e.Message); } Game.I.ServerBegin(n);
+        isHost = true; nextId = 1; status = ""; G.myId = 0; Loader.Serve(true); Sync.Reset(); try { udp = Udp(); udp.Bind(new IPEndPoint(IPAddress.Any, PORT)); } catch (Exception e) { udp = null; Debug.LogWarning("Net: no UDP, " + e.Message); } WebHost.Start(); Game.I.ServerBegin(n);
+#endif
     }
     public static void Join(string ip, string n) {
+#if UNITY_WEBGL // a page can only call the computer it came from. Anyone else: go to their page, it lets you in from there
+        Leave(); myName = n; if (Web.Hosted) { status = "Connecting to the host..."; opening = true; Web.Open(); return; }
+        var to = Web.Address(ip); if (to == null) { status = "That's not an IP address. It looks like 192.168.1.23"; return; } status = "Going to " + to + "..."; Web.Go(to, n);
+#else
         Leave(); myName = n; status = "Connecting to " + ip + "..."; int seq = joinSeq; ip = ip.Trim();
         new Thread(() => { // first match the host's version (downloads and verifies its signed update if newer), then connect
             try {
@@ -81,11 +104,17 @@ public static class Net {
                 var t = new TcpClient(); if (!t.ConnectAsync(ip, PORT).Wait(4000)) throw new Exception("no answer"); if (seq == joinSeq) pending = t; else t.Close();
             } catch (Exception e) { if (seq == joinSeq) pendingErr = e.InnerException?.Message ?? e.Message; }
         }) { IsBackground = true }.Start();
+#endif
     }
     /// Leave and release every socket, ready for the Loader to swap in a new version.
     public static void Shutdown() { Leave(); try { ear?.Close(); } catch { } ear = null; }
     public static void Leave() {
-        joinSeq++; Loader.Serve(false);
+        joinSeq++; Loader.Serve(false); opening = false;
+#if UNITY_WEBGL
+        Web.Close();
+#else
+        WebHost.Stop(); while (knocks.TryDequeue(out var k)) k.Item1.Close();
+#endif
         foreach (var c in conns) c.Kill(); conns.Clear(); server?.Kill(); server = null; try { listener?.Stop(); beacon?.Close(); } catch { } listener = null; beacon = null; try { udp?.Close(); } catch { } udp = null; key = 0; heard = -9;
         while (inq.TryDequeue(out _)) { } while (gone.TryDequeue(out _)) { } local.Clear(); pending = null; pendingErr = null; pendingUpdate = null; isHost = false; if (Game.I) Game.I.ToMenu();
     }
@@ -98,16 +127,21 @@ public static class Net {
         try { using var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0); s.Connect("192.168.255.254", 9); ipCache = ((IPEndPoint)s.LocalEndPoint).Address.ToString(); } catch { ipCache = "127.0.0.1"; }
         return ipCache; } }
     static string ipCache;
-    public static bool Joining => server != null || status.StartsWith("Connecting to");
+    public static bool Joining => server != null || opening || status.StartsWith("Connecting to");
 
     public static void Poll() {
         if (pendingUpdate != null) { Loader.PendingIp = pendingUpdate; Loader.PendingName = myName; Shutdown(); status = "Updating..."; Loader.Swap(); return; }
         if (pendingErr != null) { status = "Couldn't join: " + pendingErr; Debug.Log("Net: " + status); pendingErr = null; }
+#if UNITY_WEBGL
+        if (opening && !Web.Opening) { opening = false; if (Web.Ready) { server = new Conn(); Sync.Reset(); status = "Connected"; ToServer(Msg.Hello, myName, Loader.Version.ToString()); } else status = "The host isn't answering. Are they still hosting?"; }
+        server?.Pump();
+#else
         if (pending != null) { server = new Conn(pending); pending = null; Sync.Reset(); status = "Connected"; ToServer(Msg.Hello, myName, Loader.Version.ToString()); }
         if (isHost) {
-            while (listener != null && listener.Pending()) conns.Add(new Conn(listener.AcceptTcpClient()));
+            while (listener != null && listener.Pending()) conns.Add(new Conn(listener.AcceptTcpClient())); while (knocks.TryDequeue(out var k)) conns.Add(new Conn(k.Item1, k.Item2));
             if (Time.unscaledTime > nextBeacon && beacon != null) { nextBeacon = Time.unscaledTime + 1; var b = Encoding.UTF8.GetBytes(Beacon); foreach (var t in new[] { IPAddress.Broadcast, IPAddress.Loopback }) try { beacon.Send(b, b.Length, new IPEndPoint(t, DISC)); } catch { } }
         } else if (server == null) Listen();
+#endif
         foreach (var c in conns) if (c.killAt > 0 && Time.unscaledTime > c.killAt) c.Kill();
         bool lost = false; while (gone.TryDequeue(out var g)) { if (g == server) { lost = true; continue; } if (conns.Remove(g) && g.id >= 0) Game.I.ServerLeft(g.id); }
         PollFast(); int n = 0;
@@ -115,9 +149,9 @@ public static class Net {
             if (!isHost) { if (q.Item1 != server) continue; if (q.Item2 == Msg.State) Sync.FromHost(q.Item3, 0, q.Item3.Length); else if (q.Item2 == Msg.Link) Link(new Pk(q.Item3)); else Game.I.Client(q.Item2, new Pk(q.Item3)); }
             else if (q.Item1.id < 0) { if (q.Item2 == Msg.Hello && q.Item1.killAt == 0) {
                 var pk = new Pk(q.Item3); string nm = null, ver = null; try { nm = pk.S(); ver = pk.S(); } catch { }
-                if (ver != Loader.Version.ToString()) q.Item1.Kill(); // different build: they need to update first
+                if (ver != Loader.Version.ToString()) { if (q.Item1.web) Dismiss(q.Item1, "The host has another version. Reload this page"); else q.Item1.Kill(); } // different build: they need to update first
                 else if (G.phase != Phase.Lobby) { Debug.Log("Net: turned someone away, not in the lobby"); Dismiss(q.Item1, STARTED); }
-                else { q.Item1.id = nextId++; q.Item1.key = BitConverter.ToUInt32(Guid.NewGuid().ToByteArray(), 0) | 1; if (udp != null) q.Item1.Send(Frame(Msg.Link, Pk.Enc(new object[] { (int)q.Item1.key }))); Sync.Everyone = 5; Game.I.ServerJoin(q.Item1.id, nm); }
+                else { q.Item1.id = nextId++; q.Item1.key = BitConverter.ToUInt32(Guid.NewGuid().ToByteArray(), 0) | 1; if (udp != null && !q.Item1.web) q.Item1.Send(Frame(Msg.Link, Pk.Enc(new object[] { (int)q.Item1.key }))); Sync.Everyone = 5; Game.I.ServerJoin(q.Item1.id, nm); }
             } }
             else if (q.Item2 == Msg.State) Sync.FromFriend(q.Item1.id, q.Item1.clock, q.Item3, 0, q.Item3.Length);
             else Game.I.Server(q.Item1.id, q.Item2, new Pk(q.Item3));
@@ -152,7 +186,7 @@ public static class Net {
         }
         if (!isHost && server != null && now > nextHi) { nextHi = now + .5f; hiSeq++; asked++; hiAt = Time.realtimeSinceStartup; tx[5] = (byte)hiSeq; tx[6] = (byte)(now - heard < 2 ? 1 : 0); tx[7] = (byte)ping; tx[8] = (byte)(ping >> 8); tx[9] = (byte)worst; tx[10] = (byte)(worst >> 8); Raw(key, HI, 6, null); }
         if (now > nextReport) { // for finding out whose Wi-Fi is the bad one
-            if (nextReport > 0 && G.phase == Phase.Playing) { string who = isHost ? string.Join("; ", conns.FindAll(c => c.id >= 0).ConvertAll(c => $"{(G.players.TryGetValue(c.id, out var p) ? p.name : "?")} {(now < c.fastUntil ? c.report : "no UDP")}")) : $"ping {ping} ms, worst {worst}, {asked - got} of {asked} lost"; if (who != "") Debug.Log($"Net: {bytes / 15 / 1000f:0.0} KB/s and {packets / 15} packets/s out. {who}"); }
+            if (nextReport > 0 && G.phase == Phase.Playing) { string who = isHost ? string.Join("; ", conns.FindAll(c => c.id >= 0).ConvertAll(c => $"{(G.players.TryGetValue(c.id, out var p) ? p.name : "?")} {(c.web ? "in a browser" : now < c.fastUntil ? c.report : "no UDP")}")) : $"ping {ping} ms, worst {worst}, {asked - got} of {asked} lost"; if (who != "") Debug.Log($"Net: {bytes / 15 / 1000f:0.0} KB/s and {packets / 15} packets/s out. {who}"); }
             nextReport = now + 15; bytes = packets = 0; worst = 0; got = asked = 0;
         }
     }

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# ./release.sh                       build the Mac and Windows games and put them on GitHub as the next beta
+# ./release.sh                       build the Mac, Windows and browser games and put them on GitHub as the next beta
 # ./release.sh "Faster sheep"        the same, with a line about what's new
 # ./release.sh --dry-run             build and check everything, but publish nothing
 # Needs: Unity (see ship.sh), the signing key, and `gh` logged in to the account that owns the repo.
@@ -31,6 +31,9 @@ echo "Building Mac and Windows. This takes a few minutes..."
 BAAD_OUT="$WORK/build" BAAD_UPDATES="$WORK/updates" "$WORK/src/ship.sh" full > "$WORK/build.txt" || { cat "$WORK/build.txt"; exit 1 }
 VERSION=$(sed -n 's/^SHIPPED full apps //p' "$WORK/build.txt"); [[ -n $VERSION ]] || stop "the build has no version"
 
+echo "Building the browser version..."
+BAAD_WEB_SRC="$WORK/websrc" "$WORK/src/web.sh" "$VERSION" "$WORK/web" || stop "no browser version"
+
 ditto -c -k --norsrc --noextattr --noqtn --keepParent "$WORK/build/BaadWars-Mac/BaadWars.app" "$OUT/BaadWars-Mac.zip"
 ditto -c -k --norsrc --noextattr --noqtn --keepParent "$WORK/build/BaadWars-Windows" "$OUT/BaadWars-Windows.zip"
 
@@ -42,6 +45,7 @@ lipo "$APP/Contents/MacOS/"* -verify_arch x86_64 arm64 || stop "the Mac app does
 for f in BaadWars.exe UnityPlayer.dll MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll BaadWars_Data/globalgamemanagers BaadWars_Data/Managed/BaadBoot.dll BaadWars_Data/StreamingAssets/game.baad; do [[ -s "$WIN/$f" ]] || stop "the Windows game is missing $f"; done
 cmp -s "$WIN/BaadWars_Data/StreamingAssets/game.baad" "$APP/Contents/Resources/Data/StreamingAssets/game.baad" || stop "Mac and Windows have different game versions"
 private_check "$WORK/check" || stop "the built game contains private details"
+mkdir "$WORK/webcheck"; cp "$WORK/web/$VERSION"/* "$WORK/webcheck/"; gunzip "$WORK/webcheck"/*.gz; private_check "$WORK/webcheck" || stop "the browser version contains private details"
 # ---- the small update: games that are already out there fetch this by themselves when they open (Assets/Scripts/Updates.cs)
 REPO=$(git remote get-url origin | sed -E 's#.*github\.com[:/]##; s#\.git$##'); LIVE="https://github.com/$REPO/releases/latest/download/version.txt"
 cp "$APP/Contents/Resources/Data/StreamingAssets/game.baad" "$OUT/game.baad"
@@ -59,6 +63,16 @@ if [[ -n $DRY ]]; then echo "Dry run: version $VERSION is ready in $OUT, nothing
 # ---- publish, as the account that owns the repo, without switching the active one
 export GH_TOKEN=$(gh auth token -u "${REPO%%/*}")
 git -c credential.https://github.com.helper= -c 'credential.https://github.com.helper=!gh auth git-credential' push -q origin HEAD:main || stop "GitHub has changes this folder doesn't. Run: git pull --rebase"
+# The browser version goes first: a game that updates looks for it as soon as somebody hosts. The gh-pages branch is only ever this one commit, or it would grow by 9 MB a release.
+PAGES="$WORK/pages"; SITE="https://${REPO%%/*}.github.io/${REPO##*/}"; WHO=$(git log -1 --format=%ae); git clone -q --depth 1 -b gh-pages "https://github.com/$REPO.git" "$PAGES" || stop "can't read the gh-pages branch"
+WAS=$(git -C "$PAGES" rev-parse HEAD); mkdir "$WORK/site"; mkdir "$WORK/site/v"; touch "$WORK/site/.nojekyll"
+for old in "$PAGES"/v/*(N/On[1,2]); do cp -R "$old" "$WORK/site/v/"; done # the two before, for hosts who haven't updated yet
+cp -R "$WORK/web/$VERSION" "$WORK/site/v/"; cp "$WORK/web/$VERSION/page.html" "$WORK/site/index.html"
+export GIT_WORK_TREE="$WORK/site" GIT_DIR="$PAGES/.git"; git checkout -q --orphan site; git add -A; git -c user.name="${REPO%%/*}" -c user.email="$WHO" commit -q -m "Browser version $VERSION"
+git -c credential.https://github.com.helper= -c 'credential.https://github.com.helper=!gh auth git-credential' push -q --force-with-lease=gh-pages:$WAS origin site:gh-pages || stop "couldn't publish the browser version"
+unset GIT_WORK_TREE GIT_DIR; echo "Waiting for the browser version to be online..."
+for i in {1..60}; do curl -sfo /dev/null "$SITE/v/$VERSION/page.html" && break; sleep 10; done; curl -sfo /dev/null "$SITE/v/$VERSION/page.html" || stop "$SITE doesn't show the new version"
+
 N=$(gh release list -R "$REPO" -L 200 --json tagName --jq '[.[].tagName | select(test("^beta-[0-9]+$")) | ltrimstr("beta-") | tonumber] | (max // 0) + 1')
 { [[ -n $NEWS ]] && echo "**New in this one:** $NEWS\n"; cat RELEASE_NOTES.md; echo "\nGame version $VERSION" } > "$WORK/notes.md"
 gh release create "beta-$N" -R "$REPO" --target "$(git rev-parse HEAD)" --title "BAAD WARS Beta $N" --notes-file "$WORK/notes.md" --latest \

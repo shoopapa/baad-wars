@@ -10,7 +10,7 @@ public class Game : MonoBehaviour {
     const float BED_TOUGH = .5f; // share of every player and bot hit that a bed actually takes. What the host can change (respawn time, bed strength, money, events...) is in MatchRules.cs
     readonly float[] bedHealAt = new float[4], bedOwed = new float[4]; // bedOwed: fractions of damage waiting to add up to a whole point
     // Entry point, called by Loader (also after an update is swapped in live)
-    public static void Boot() { var o = new GameObject("Game"); DontDestroyOnLoad(o); I = o.AddComponent<Game>(); o.AddComponent<UI>(); o.AddComponent<Updates>(); }
+    public static void Boot() { var o = new GameObject("Game"); DontDestroyOnLoad(o); I = o.AddComponent<Game>(); o.AddComponent<UI>(); if (!Web.On) o.AddComponent<Updates>(); }
 
     readonly Dictionary<Vector3Int, GameObject> blocks = new Dictionary<Vector3Int, GameObject>(); readonly Dictionary<Vector3Int, float> blockHp = new Dictionary<Vector3Int, float>(); readonly Dictionary<Vector3Int, int> blockTeam = new Dictionary<Vector3Int, int>();
     readonly int[] shownWool = new int[4]; // Tough Wool level the placed blocks are drawn at
@@ -22,7 +22,12 @@ public class Game : MonoBehaviour {
     static readonly string[] BotNames = { "Lamb Chop", "Baarry", "Ewe Tube", "Wooly Bully", "Ram Ranch", "Mutton Jeff", "Shorn", "Dolly 2", "Baabara", "Sheepish", "Fleece Lightning", "Ewegene", "Ramen", "Lambo", "Baa Rista", "Woolf" };
 
     void Start() {
-        Application.targetFrameRate = 144; QualitySettings.shadowDistance = 90; Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount = Mathf.Min(2, Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount); /* waking every core for this little work costs more than it saves */ PlayerCtl.Create(); ToMenu(); AutoArgs(); startedAt = Time.realtimeSinceStartup;
+#if UNITY_WEBGL
+        QualitySettings.SetQualityLevel(5, true); QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; QualitySettings.shadowDistance = 90; // the browser sets the pace
+#else
+        Application.targetFrameRate = 144; QualitySettings.shadowDistance = 90; Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount = Mathf.Min(2, Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount); /* waking every core for this little work costs more than it saves */
+#endif
+        PlayerCtl.Create(); ToMenu(); AutoArgs(); if (Web.On) UI.I.WebStart(); startedAt = Time.realtimeSinceStartup;
         if (Loader.PendingIp != null) { var ip = Loader.PendingIp; Loader.PendingIp = null; Net.Join(ip, Loader.PendingName); }
     }
     void AutoArgs() {

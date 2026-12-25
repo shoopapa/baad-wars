@@ -42,7 +42,7 @@ public partial class UI {
         if (Btn(new Rect(x, 342, 340, 58), "OUTFITS", Lilac, 26)) { OpenWardrobe(); return; }
         if (Btn(new Rect(x, 414, 340, 58), "SETTINGS", Lilac, 26)) OpenPause("settings");
         if (Btn(new Rect(x, 486, 340, 58), "CONTROLS", Lilac, 26)) OpenPause("controls");
-        if (Btn(new Rect(x, 570, 340, 46), "QUIT (coward)", Bad, 20)) Application.Quit();
+        if (!Web.On && Btn(new Rect(x, 570, 340, 46), "QUIT (coward)", Bad, 20)) Application.Quit();
         Txt(new Rect(46, 630, 440, 50), Net.status, 19, Color.yellow, TextAnchor.UpperLeft);
     }
     void BackBtn() { if (Btn(new Rect(24, 24, 120, 44), "BACK", Lilac, 19)) MenuBack(); }
@@ -61,6 +61,7 @@ public partial class UI {
         PlayerPrefs.SetString("name", playerName); PlayerPrefs.SetString("ip", ip); PlayerPrefs.Save();
     }
     void BattlePage() {
+        if (Web.On) { WebBattlePage(); return; }
         BackBtn(); Title(82, "BAAD WARS", 60, Pink); float x = W / 2 - 410; const float y0 = 170;
         Box(new Rect(x, y0, 400, 350), Panel); Txt(new Rect(x + 24, y0 + 16, 350, 30), "YOUR SILLY NAME", 20, Color.white, TextAnchor.MiddleLeft);
         playerName = Field(new Rect(x + 24, y0 + 50, 352, 48), playerName, 16);

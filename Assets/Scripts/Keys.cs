@@ -12,10 +12,11 @@ public static class Keys {
     public const int SLOTS = 2; const int CODES = 1024;
     public class Info { public Act act; public string group, name; public bool hold; public KeyCode a, b; }
     static Info I(Act act, string group, string name, KeyCode a, KeyCode b = KeyCode.None, bool hold = false) => new Info { act = act, group = group, name = name, a = a, b = b, hold = hold };
+    /// Crouch is C in a browser: Ctrl + W closes the page on Windows.
     /// In the order of Act. hold: it lasts as long as the key is down, so the wheel can't do it.
     public static readonly Info[] All = {
         I(Act.Forward, "MOVING", "Forward", KeyCode.W, hold: true), I(Act.Left, "MOVING", "Left", KeyCode.A, hold: true), I(Act.Back, "MOVING", "Backward", KeyCode.S, hold: true), I(Act.Right, "MOVING", "Right", KeyCode.D, hold: true),
-        I(Act.Jump, "MOVING", "Jump", KeyCode.Space), I(Act.Walk, "MOVING", "Walk, steadier aim", KeyCode.LeftShift, hold: true), I(Act.Crouch, "MOVING", "Crouch (small gaps)", KeyCode.LeftControl, hold: true),
+        I(Act.Jump, "MOVING", "Jump", KeyCode.Space), I(Act.Walk, "MOVING", "Walk, steadier aim", KeyCode.LeftShift, hold: true), I(Act.Crouch, "MOVING", "Crouch (small gaps)", Web.On ? KeyCode.C : KeyCode.LeftControl, hold: true),
         I(Act.Fire, "FIGHTING", "Shoot, bonk, build", KeyCode.Mouse0, hold: true), I(Act.Grapple, "FIGHTING", "Grapple", KeyCode.Mouse1, KeyCode.Q, true), I(Act.Scope, "FIGHTING", "Scope (Sniper only)", KeyCode.Mouse1, hold: true), I(Act.Reload, "FIGHTING", "Reload", KeyCode.R),
         I(Act.Bat, "ITEMS", "Bat", KeyCode.Alpha1), I(Act.Gun, "ITEMS", "Gun, again to swap", KeyCode.Alpha2), I(Act.Wool, "ITEMS", "Wool", KeyCode.Alpha3), I(Act.Frag, "ITEMS", "Frag", KeyCode.Alpha4), I(Act.Smoke, "ITEMS", "Smoke", KeyCode.Alpha5), I(Act.Pearl, "ITEMS", "Pearl", KeyCode.Alpha6), I(Act.SheepBomb, "ITEMS", "Sheep Bomb", KeyCode.Alpha7),
         I(Act.NextItem, "ITEMS", "Next item", WheelDown), I(Act.PrevItem, "ITEMS", "Previous item", WheelUp),

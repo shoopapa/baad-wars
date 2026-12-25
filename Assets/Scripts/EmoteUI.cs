@@ -38,6 +38,7 @@ public partial class UI {
     }
 
     // ---------- lobby: the sheep are the background ----------
+    float copied; // until when the lobby says so
     void Lobby() {
         const float L = 226; var all = G.players.Values.Where(p => !p.bot).ToList(); int teams = G.TeamCount; var cam = PlayerCtl.I ? PlayerCtl.I.cam : null; bool rep = Event.current.type == EventType.Repaint;
         if (rep && cam && G.startAt <= 0) { float k = Screen.height / H; foreach (var p in all) if (yard.Label(p.id, out var at)) { var s = cam.WorldToScreenPoint(at); if (s.z < .5f) continue; float x = s.x / k, y = H - s.y / k; bool me = p.id == G.myId; Txt(new Rect(x - 120, y - 12, 240, 24), p.name + (p.id == 0 ? "  (host)" : ""), me ? 21 : 18, me ? Color.yellow : Color.Lerp(G.TeamColors[T(p)], Color.white, .4f)); } }
@@ -48,7 +49,10 @@ public partial class UI {
             Txt(new Rect(28, y + 4, 120, 30), G.TeamNames[t], 19, Color.white, TextAnchor.MiddleLeft); if (mineTeam) Txt(new Rect(130, y + 4, L - 32 - 100, 30), "YOU", 14, Color.white, TextAnchor.MiddleRight); else if (Btn(new Rect(L - 66, y + 7, 72, 24), "JOIN", Go, 13)) Net.ToServer(Msg.PickTeam, t);
             int n = 0, rows = teams == 2 ? 10 : 5; foreach (var p in all) if (p.team == t && n < rows) Txt(new Rect(28, y + 36 + 19.5f * n++, L - 24, 20), p.name, 15, p.id == G.myId ? Color.yellow : Color.white, TextAnchor.MiddleLeft); if (n == 0) Txt(new Rect(28, y + 40, L - 24, 20), BattleRules.Next.TeamFill > 0 ? "just bots" : "empty, sits this one out", 14, Cream, TextAnchor.MiddleLeft);
         }
-        Txt(new Rect(16, 12, L + 60, 26), "Your IP: " + Net.LocalIP, 17, Color.yellow, TextAnchor.MiddleLeft);
+        if (!Web.On) Txt(new Rect(16, 8, L + 60, 24), "Your IP: " + Net.LocalIP, 17, Color.yellow, TextAnchor.MiddleLeft);
+#if !UNITY_WEBGL
+        if (Net.isHost && WebHost.Line != "") { var web = new Rect(16, 31, L + 90, 22); Txt(web, Time.unscaledTime < copied ? "Copied. Send it to a friend!" : (WebHost.Link ? "In a browser: " : "") + WebHost.Line, 14, Cream, TextAnchor.MiddleLeft); if (WebHost.Link && GUI.Button(web, GUIContent.none, GUIStyle.none)) { GUIUtility.systemCopyBuffer = WebHost.Address; copied = Time.unscaledTime + 2; } }
+#endif
         // right: maps, how to
         float x0 = W - L - 16;
         for (int i = 0; i < G.MapNames.Length; i++) {

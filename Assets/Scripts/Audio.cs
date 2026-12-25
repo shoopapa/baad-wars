@@ -1,5 +1,6 @@
 // Sound, the game's side of it. Sfx.Play("name", place) or Sfx.Play2D("name") from anywhere on the main thread.
 // The names and their levels are in AudioMix.cs (Mixer.Table), the recipes in AudioSynth.cs. A name nobody knows is just silent.
+// Browsers have no threads to mix on, so there it's silent for now.
 // One AudioSource plays our own mix, so the Volume slider (AudioListener.volume) works as ever.
 using System; using System.Collections.Generic; using System.Threading;
 using UnityEngine;
@@ -9,14 +10,14 @@ public static class Sfx {
     public static void Play(string name, Vector3 pos, float vol = 1, float pitch = 1) => Go(name, pos, vol, pitch, false);
     public static void Play2D(string name, float vol = 1, float pitch = 1) => Go(name, Vector3.zero, vol, pitch, true);
     static void Go(string name, Vector3 pos, float vol, float pitch, bool flat) {
-        if (name == null) return; Begin(); var s = host.mix.Get(name); if (s == null) { if (unknown.Add(name)) Debug.LogWarning("Sfx: no sound called " + name); return; }
+        if (name == null || Web.On) return; Begin(); var s = host.mix.Get(name); if (s == null) { if (unknown.Add(name)) Debug.LogWarning("Sfx: no sound called " + name); return; }
         host.mix.Play(s, Time.realtimeSinceStartupAsDouble, vol, pitch, flat, pos.x, pos.y, pos.z);
     }
     /// Someone is dancing. Call every frame; the nearest dancer's song plays, the others stay quiet.
-    public static void Song(object who, int song, Vector3 pos, float since) { Begin(); host.Dancer(who, song, pos, since); }
+    public static void Song(object who, int song, Vector3 pos, float since) { if (Web.On) return; Begin(); host.Dancer(who, song, pos, since); }
     /// Called once at the start, so the sounds are being made while the menu comes up
     public static void Begin() {
-        if (host) return; Effects = PlayerPrefs.GetFloat("effects", 1); Music = PlayerPrefs.GetFloat("music", 1);
+        if (host || Web.On) return; Effects = PlayerPrefs.GetFloat("effects", 1); Music = PlayerPrefs.GetFloat("music", 1);
         var o = new GameObject("Sound"); UnityEngine.Object.DontDestroyOnLoad(o); host = o.AddComponent<SfxHost>();
     }
     public static void Save() { PlayerPrefs.SetFloat("effects", Effects); PlayerPrefs.SetFloat("music", Music); }

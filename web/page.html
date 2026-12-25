@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baad Wars</title>
+<meta name="description" content="Play Baad Wars in your desktop browser, with bots or in a friend's game. Protect your bed and break theirs.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121321;color:#fff;font:15px system-ui;display:grid;place-content:center;min-height:100vh;min-height:100dvh}
+main{width:min(100vw,calc((100dvh - 48px)*16/9));position:relative}
+canvas{width:100%;aspect-ratio:16/9;display:block;outline:none;background:#201c30}
+canvas:fullscreen{object-fit:contain;background:black}
+footer{display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 12px;color:#d6d1e5;font-size:13px;gap:8px}
+#load{position:absolute;inset:0 0 48px;display:grid;place-content:center;text-align:center;gap:12px;background:#201c30}
+strong{font:1000 clamp(20px,6vw,66px) system-ui;letter-spacing:-.05em;color:#ff719f;transform:rotate(-3deg);text-shadow:0 4px #080810}
+progress{accent-color:#78df55;width:100%}button{font:inherit;font-weight:700;border:0;border-radius:6px;background:#38334e;color:#fff;padding:7px 13px;cursor:pointer}button:hover{background:#5e497a}
+</style>
+<main>
+<canvas id="game" width="1280" height="720" tabindex="0" aria-label="Baad Wars game"></canvas>
+<div id="load"><strong>BAAD WARS</strong><progress max="1" value="0"></progress><span role="status">Loading game…</span></div>
+<footer><span>No audio in the browser yet · Keyboard &amp; mouse</span><button disabled>Fullscreen</button></footer>
+</main>
+<script>
+// web.sh fills in the version. The host's game turns hosted on when it hands out this page (WebHost.cs looks for exactly those words).
+window.BAAD = { version: "VERSION", hosted: false, playing: false };
+const $=q=>document.querySelector(q),canvas=$('canvas'),panel=$('#load'),statusLine=$('[role=status]'),bar=$('progress'),button=$('button');
+addEventListener('beforeunload',e=>{if(BAAD.playing)e.preventDefault()}); // Ctrl+W closes the tab on Windows, and W is forward
+const files=[['loader.js','text/javascript'],['framework.js','text/javascript'],['data','application/octet-stream'],['wasm','application/wasm']];
+const have={},size={};
+// The files are stored gzipped and unpacked here, so any plain file server can hand them out.
+async function get([name,type]){
+  const r=await fetch('v/'+BAAD.version+'/'+name+'.gz');if(!r.ok)throw Error(name+': '+r.status);
+  size[name]=+r.headers.get('content-length')||0;have[name]=0;
+  const count=new TransformStream({transform(b,c){have[name]+=b.length;show();c.enqueue(b)}});
+  const all=await new Response(r.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  return URL.createObjectURL(new Blob([all],{type}));
+}
+const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+function show(){if(Object.keys(size).length<files.length)return;const v=Math.min(1,sum(have)/(sum(size)||1));bar.value=v*.8;statusLine.textContent='Loading game · '+Math.round(80*v)+'%'}
+(async()=>{
+  const [loader,frameworkUrl,dataUrl,codeUrl]=await Promise.all(files.map(get));
+  await new Promise((ok,no)=>{const s=document.createElement('script');s.src=loader;s.onload=ok;s.onerror=no;document.head.append(s)});
+  const game=await createUnityInstance(canvas,{dataUrl,frameworkUrl,codeUrl,companyName:'Baad',productName:'Baad Wars',productVersion:'1',streamingAssetsUrl:'StreamingAssets',autoSyncPersistentDataPath:true,matchWebGLToCanvasSize:false,devicePixelRatio:1},
+    v=>{bar.value=.8+v*.2;statusLine.textContent='Loading game · '+Math.round(80+20*v)+'%'});
+  panel.remove();canvas.focus();button.disabled=false;button.onclick=()=>{canvas.focus();game.SetFullscreen(1)};
+})().catch(e=>{console.error(e);bar.hidden=true;statusLine.textContent='Could not load the game. Reload in an up-to-date desktop browser with WebGL 2 enabled.'});
+</script>
+</html>

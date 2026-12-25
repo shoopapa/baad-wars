@@ -1,10 +1,10 @@
 using System; using System.Diagnostics; using System.IO; using System.Linq; using System.Text;
 using UnityEditor; using UnityEditor.Build; using UnityEditor.Build.Player; using UnityEditor.SceneManagement; using UnityEngine; using Debug = UnityEngine.Debug;
 
-// The game code is not built into the players. It ships as a signed package that Loader (Assets/Boot) verifies and runs.
+// The game code is not built into the players (only into the browser version, see WebBuild.cs). It ships as a signed package that Loader (Assets/Boot) verifies and runs.
 class LeaveGameOut : IFilterBuildAssemblies {
   public int callbackOrder => 0;
-  public string[] OnFilterAssemblies(BuildOptions o, string[] a) => a.Where(x => !Path.GetFileName(x).StartsWith("BaadGame_")).ToArray();
+  public string[] OnFilterAssemblies(BuildOptions o, string[] a) => EditorUserBuildSettings.activeBuildTarget == BuildTarget.WebGL ? a : a.Where(x => !Path.GetFileName(x).StartsWith("BaadGame_")).ToArray();
 }
 
 public static class Builder {

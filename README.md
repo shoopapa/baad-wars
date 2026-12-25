@@ -43,6 +43,17 @@ Everyone needs to be on the same Wi-Fi or home network. Guest, school and office
 
 You can only join while the host is in the lobby. During a match the list says **IN A MATCH**, and **JOIN** works again once they're back. That also goes for anyone who drops out halfway.
 
+### Join from a browser
+
+Friends don't have to install anything. Somebody still hosts from the desktop game, and everybody needs to be on the same network.
+
+1. The host's lobby shows an address at the top left, like `http://192.168.1.23:7790`. Click it to copy it.
+2. Friends open that in Chrome, Edge, Firefox or Safari on a computer, and press **JOIN THE GAME**.
+
+Or they go to [the browser version](https://shoopapa.github.io/baad-wars/), pick **PLAY > BAAD WARS** and type the host's IP there. That page also plays against bots, without anybody hosting.
+
+In a browser there's no sound yet, you can't host, and crouch is **C**, because Ctrl + W closes the page on Windows. The first time you host a new version, your game fetches the browser version from here (about 9 MB).
+
 ### Match settings
 
 In the lobby, the host can press **CHANGE** next to **MATCH SETTINGS** (also in the Esc menu). Everyone sees the choices, only the host can change them. They start with the next match and are kept for next time. **BACK TO NORMAL** undoes everything.
@@ -62,7 +73,7 @@ In the lobby, the host can press **CHANGE** next to **MATCH SETTINGS** (also in 
 Shortcuts: **CHILL**, **CHAOS** and **SWEATY** set several at once. With no bots, empty teams sit the match out. If everyone is on one team, it's a practice match that runs until the host ends it.
 
 If the host has a newer version, your game updates itself when you join. If yours is the newer one, you host.
-Still stuck? Allow BaadWars in the host's firewall. It uses TCP 7787 and 7789, and UDP 7787 and 7788.
+Still stuck? Allow BaadWars in the host's firewall. It uses TCP 7787, 7789 and 7790 (browsers), and UDP 7787 and 7788.
 
 ## Controls
 
@@ -106,6 +117,8 @@ Unity 6000.6.5f1 with Mac and Windows build support. Everything is built in code
 
 Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unity version) can't travel in an update. `release.sh` notices, and the game then asks everyone to download again.
 
+**Browser version:** `release.sh` makes it and puts it on the `gh-pages` branch, by game version, because it has to match the host's exactly. Trying something with `./ship.sh`? Run `./web.sh` right after it, and browsers can join your own game too. Without that, your lobby says they can't. `web/Loader.cs` replaces the real Loader there, `web/page.html` is the page. Test copies need `-webdir folder -weburl none`.
+
 **Signing key:** game updates only run if they are signed. The private key lives outside this project and must never be shared or committed: whoever has it can run code on your friends' computers. Back it up. If it's lost, make a new one, put its public half in `Assets/Boot/Loader.cs`, and everyone reinstalls. To build your own copy of the game, do the same with your own key.
 
 **Where things are** (`Assets/Scripts`):
@@ -124,6 +137,7 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 | `MainMenuUI.cs`, `MenuUI.cs`, `ShopUI.cs`, `EndUI.cs`, `Lobby.cs` | menus, shop, win screen, barnyard lobby and podium |
 | `Keys.cs`, `KeysUI.cs` | every key, button and wheel notch, what they do and the hints that name them; the CONTROLS page. Ask `Keys.Down`, `Held` or `Up` for an action, never `Input` |
 | `Campaign.cs` | the second mode, not built yet; the file says how to add levels |
+| `WebHost.cs`, `Web.cs`, `Web.jslib` | friends in a browser: the little website in the host's game, and the game's side of it in the browser |
 | `Net.cs`, `Sync.cs`, `Updates.cs` | playing over the network, where everybody is (30 times a second, smoothed), looking for updates here |
 | `CrouchTest.cs` | `-testcrouch dir` and `-testcrouchnet dir`: tunnels, blocks overhead, poses and hits, with real copies of the game |
 | `Batch.cs`, `UICache.cs` | the two things that keep it fast, see below |

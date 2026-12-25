@@ -52,7 +52,7 @@ public partial class UI {
             if (Btn(new Rect(x, y, half, 50), "MATCH SETTINGS", Orange, 17)) Page("rules"); if (Btn(new Rect(x + half + 10, y, half, 50), Friends == 0 ? "PLAYERS" : $"PLAYERS ({Friends + 1})", Orange, 17)) Page("players"); y += 62;
         }
         y += 8; if (Btn(new Rect(x, y, w, 50), "LEAVE GAME", Bad, 20)) AskLeave(); y += 60;
-        if (Btn(new Rect(x, y, w, 40), "QUIT TO DESKTOP", Grey, 16)) Ask("QUIT TO DESKTOP?", Net.isHost && Friends > 0 ? "You're the host, so this ends the game for everyone." : "The sheep will remember this.", "QUIT", Application.Quit);
+        if (!Web.On && Btn(new Rect(x, y, w, 40), "QUIT TO DESKTOP", Grey, 16)) Ask("QUIT TO DESKTOP?", Net.isHost && Friends > 0 ? "You're the host, so this ends the game for everyone." : "The sheep will remember this.", "QUIT", Application.Quit);
     }
     void AskPage() {
         var r = Sheet(ask.title, 520, 230); Txt(new Rect(r.x + 30, r.y + 62, r.width - 60, 70), ask.detail, 19, Color.white); float half = (r.width - 70) / 2;

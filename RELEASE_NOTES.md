@@ -20,7 +20,7 @@ If **Smart App Control** blocks it, there is no Run anyway button and that PC wo
 3. Go to **System Settings > Privacy & Security**, scroll down to Security, and click **Open Anyway**. Enter your password and confirm.
 4. If it asks to find devices on your local network, click **Allow**.
 
-**Play:** one person picks PLAY > BAAD WARS > HOST A GAME. Everyone else, on the same network, presses JOIN next to it.
+**Play:** one person picks PLAY > BAAD WARS > HOST A GAME. Everyone else, on the same network, presses JOIN next to it. Friends without the game can open the address in the host's lobby in a browser.
 
 **Already have the game?** From Beta 2 on it updates itself when you open it. Coming from Beta 1, download this once, or join a friend who has it.
 
