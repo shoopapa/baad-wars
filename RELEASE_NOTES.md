@@ -26,7 +26,6 @@ If **Smart App Control** blocks it, there is no Run anyway button and that PC wo
 
 **This is a beta. Not tested yet:**
 - The Windows game has never been run on a real Windows computer.
-- Playing between two separate computers hasn't been tried. Hosting and joining works between two copies on one Mac.
 - The Mac app hasn't been run on a real Intel Mac. Its Intel half does start on an Apple chip Mac through Apple's translator.
 
 `SHA256SUMS.txt` is for checking that a download arrived intact.
