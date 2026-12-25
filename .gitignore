@@ -1,0 +1,32 @@
+# Made by Unity
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+/Recordings/
+*.csproj
+*.sln
+*.slnx
+.vs/
+.vscode/
+.idea/
+
+# Made by our own scripts: builds, test pictures, the bundled game package
+/Build/
+/Ship/
+/Shots/
+/Assets/StreamingAssets/
+/Assets/StreamingAssets.meta
+*.baad
+*.zip
+*.log
+
+# Never commit keys
+*.pem
+*.key
+*.p12
+.env*
+
+.DS_Store

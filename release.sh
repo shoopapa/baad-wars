@@ -1,0 +1,66 @@
+#!/bin/zsh
+# ./release.sh                       build the Mac and Windows games and put them on GitHub as the next beta
+# ./release.sh "Faster sheep"        the same, with a line about what's new
+# ./release.sh --dry-run             build and check everything, but publish nothing
+# Needs: Unity (see ship.sh), the signing key, and `gh` logged in to the account that owns the repo.
+set -e -o pipefail
+cd "${0:A:h}"
+DRY=; YES=; NEWS=
+for a in "$@"; do case "$a" in --dry-run) DRY=1;; --yes) YES=1;; -*) echo "Unknown option $a"; exit 1;; *) NEWS="$a";; esac; done
+stop(){ echo "Stopped: $1"; exit 1 }
+
+# ---- private details must never leave this Mac. The words are looked up here, so they aren't written in this file.
+WORDS=("$HOME" "$(id -F)" "$(git config --global user.email || true)" "$(scutil --get LocalHostName 2>/dev/null || true)")
+for i in en0 en1; do WORDS+=("$(ipconfig getifaddr $i 2>/dev/null || true)"); done
+(( ${#$(id -un)} >= 5 )) && WORDS+=("$(id -un)")
+private_check(){ # folder: looks inside every file, also for text stored two bytes per letter
+  (cd "$1" && find . -type f -not -path '*/.git/*' -print0 | perl -0ne 'BEGIN { @w = grep { length > 4 } @ARGV; @ARGV = (); $r = join "|", map { join "\\0?", map { quotemeta } split // } @w; }
+    chomp; open F, "<:raw", $_ or die "cannot read $_"; { local $/; $d = <F>; } close F;
+    if ($d =~ /$r/i || $d =~ /-----BEGIN [A-Z ]*PRIVATE KEY/ || $_ =~ /$r/i) { print "  private detail in $_\n"; $bad = 1 } END { exit($bad ? 1 : 0) }' -- "${WORDS[@]}")
+}
+
+# ---- what goes in: exactly what is committed, so a half-finished edit can't slip into a release
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Changed since the last commit:"; git status --short
+  [[ -n $DRY ]] && stop "commit these first"
+  if [[ -z $YES ]]; then read -q "?Put these changes in the release (and on public GitHub)? [y/n] " || { echo; stop "nothing was changed"; }; echo; fi
+  git add -A; git commit -q -m "${NEWS:-Update the game}"
+fi
+[[ -z "$(git log --format='%ae%n%ce' | grep -v '@users.noreply.github.com$' | grep -v '^noreply@github.com$' || true)" ]] || stop "a commit uses a real email address. Set this repo's user.email to the GitHub noreply address and redo that commit"
+
+# The folder name ends up inside the built game, so build in a temporary folder that says nothing about you.
+WORK="$(cd "$(mktemp -d)" && pwd -P)"; OUT="$WORK/release"; mkdir -p "$WORK/src" "$WORK/build" "$WORK/updates" "$OUT" "$WORK/check"
+[[ -n $DRY ]] || trap 'rm -rf "$WORK"' EXIT
+git archive HEAD | tar -x -C "$WORK/src"
+private_check "$WORK/src" || stop "take those details out first"
+
+echo "Building Mac and Windows. This takes a few minutes..."
+BAAD_OUT="$WORK/build" BAAD_UPDATES="$WORK/updates" "$WORK/src/ship.sh" full > "$WORK/build.txt" || { cat "$WORK/build.txt"; exit 1 }
+VERSION=$(sed -n 's/^SHIPPED full apps //p' "$WORK/build.txt"); [[ -n $VERSION ]] || stop "the build has no version"
+
+ditto -c -k --norsrc --noextattr --noqtn --keepParent "$WORK/build/BaadWars-Mac/BaadWars.app" "$OUT/BaadWars-Mac.zip"
+ditto -c -k --norsrc --noextattr --noqtn --keepParent "$WORK/build/BaadWars-Windows" "$OUT/BaadWars-Windows.zip"
+
+# ---- check what friends will really get: the zips, unpacked
+ditto -x -k "$OUT/BaadWars-Mac.zip" "$WORK/check"; ditto -x -k "$OUT/BaadWars-Windows.zip" "$WORK/check"
+APP="$WORK/check/BaadWars.app"; WIN="$WORK/check/BaadWars-Windows"
+codesign --verify --deep --strict "$APP" || stop "the Mac app's seal is broken, macOS would call it damaged"
+lipo "$APP/Contents/MacOS/"* -verify_arch x86_64 arm64 || stop "the Mac app doesn't cover both Intel and Apple chips"
+for f in BaadWars.exe UnityPlayer.dll MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll BaadWars_Data/globalgamemanagers BaadWars_Data/Managed/BaadBoot.dll BaadWars_Data/StreamingAssets/game.baad; do [[ -s "$WIN/$f" ]] || stop "the Windows game is missing $f"; done
+cmp -s "$WIN/BaadWars_Data/StreamingAssets/game.baad" "$APP/Contents/Resources/Data/StreamingAssets/game.baad" || stop "Mac and Windows have different game versions"
+private_check "$WORK/check" || stop "the built game contains private details"
+(cd "$OUT" && shasum -a 256 *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+if [[ -n $DRY ]]; then echo "Dry run: version $VERSION is ready in $OUT, nothing was published."; exit 0; fi
+
+# ---- publish, as the account that owns the repo, without switching the active one
+REPO=$(git remote get-url origin | sed -E 's#.*github\.com[:/]##; s#\.git$##')
+export GH_TOKEN=$(gh auth token -u "${REPO%%/*}")
+git -c credential.https://github.com.helper= -c 'credential.https://github.com.helper=!gh auth git-credential' push -q origin HEAD:main || stop "GitHub has changes this folder doesn't. Run: git pull --rebase"
+N=$(gh release list -R "$REPO" -L 200 --json tagName --jq '[.[].tagName | select(test("^beta-[0-9]+$")) | ltrimstr("beta-") | tonumber] | (max // 0) + 1')
+{ [[ -n $NEWS ]] && echo "**New in this one:** $NEWS\n"; cat RELEASE_NOTES.md; echo "\nGame version $VERSION" } > "$WORK/notes.md"
+gh release create "beta-$N" -R "$REPO" --target "$(git rev-parse HEAD)" --title "BAAD WARS Beta $N" --notes-file "$WORK/notes.md" --latest \
+  "$OUT/BaadWars-Windows.zip#Windows (BaadWars-Windows.zip)" "$OUT/BaadWars-Mac.zip#Mac, Intel and Apple chips (BaadWars-Mac.zip)" "$OUT/SHA256SUMS.txt#Checksums (SHA256SUMS.txt)"
+
+mkdir "$WORK/download"; gh release download "beta-$N" -R "$REPO" -D "$WORK/download"
+(cd "$WORK/download" && shasum -a 256 -c SHA256SUMS.txt) || stop "the uploaded files don't match, delete release beta-$N and try again"
+echo "Done. Send friends: https://github.com/$REPO/releases/latest"

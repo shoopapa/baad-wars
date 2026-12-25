@@ -1,0 +1,94 @@
+# BAAD WARS
+
+A goofy low-poly bed-defence game for you and your friends on the same network. Guard your bed, break theirs, and mind the sheep. There are guns, bats, grappling hooks, exploding sheep and far too many hats. Bots fill the empty spots, so you can also play alone.
+
+![A match: a sheep with its tongue out stands between two team flags](docs/match.png)
+
+## Download
+
+**[Windows](https://github.com/shoopapa/baad-wars/releases/latest/download/BaadWars-Windows.zip)** (64-bit Windows 10 or 11)  
+**[Mac](https://github.com/shoopapa/baad-wars/releases/latest/download/BaadWars-Mac.zip)** (macOS 12 or newer, works on both Intel and Apple chips)
+
+This is a beta. The app isn't signed by a developer registered with Apple or Microsoft, so your computer will warn you the first time. Only continue if you got it from this page.
+
+### Install on Windows
+
+1. Right-click `BaadWars-Windows.zip`, choose **Extract All**, and open the new folder.
+2. Double-click `BaadWars.exe`. Keep it in its folder, it needs the other files.
+3. If you see "Windows protected your PC", click **More info**, then **Run anyway**.
+4. If Windows asks about the network, tick **Private networks** and allow it.
+
+If the message comes from **Smart App Control** instead, there is no Run anyway button and that PC won't run the game. We don't suggest turning that protection off just for this.
+
+### Install on a Mac
+
+1. Double-click `BaadWars-Mac.zip`, then drag **BaadWars** into Applications.
+2. Open it. macOS says it can't check the app. Click **Done**, not Move to Trash.
+3. Open **System Settings > Privacy & Security**, scroll down to Security, and click **Open Anyway** next to BaadWars. The button stays for about an hour after step 2.
+4. Enter your Mac password and confirm. You only do this once.
+5. If it asks to find devices on your local network, click **Allow**. You can change that later in Privacy & Security > Local Network.
+
+## Play together
+
+Everyone needs to be on the same Wi-Fi or home network. Guest, school and office Wi-Fi often stop computers from seeing each other.
+
+1. One person picks **PLAY > BAAD WARS > HOST A GAME**.
+2. Everyone else goes to the same page. The game shows up under **GAMES ON YOUR LAN**: press **JOIN**.
+3. Not in the list? Type the host's IP (the host sees it in the lobby) and press **JOIN**.
+4. The host presses **START THE VIOLENCE**.
+
+If the host has a newer version, your game updates itself when you join. If yours is the newer one, you host.
+Still stuck? Allow BaadWars in the host's firewall. It uses TCP 7787 and 7789, and UDP 7788.
+
+## Controls
+
+| Key | Does |
+|---|---|
+| W A S D / Space / Shift | run / jump (hold to keep hopping) / walk, for steadier aim |
+| Left click | shoot, swing, place wool, hold and release to throw |
+| Right click or Q (hold) | grappling hook (right click is the scope on the Sniper) |
+| 1 / 2 / 3-7 / wheel | bat / gun (press again to swap guns) / wool, frag, smoke, pearl, sheep bomb |
+| R | reload |
+| B or E next to the shop sheep | shop |
+| T (hold) | emotes |
+| Tab / Esc | scores / menu |
+
+![The main menu](docs/menu.png)
+![The wardrobe: a sheep in a Santa hat, a puffer jacket and a tutu](docs/wardrobe.png)
+
+## How it works
+
+- Stand on your generator for iron and gold. Diamonds are on the middle islands. Whack sheep with the bat for wool.
+- While your bed stands you come back after dying, with 3 seconds of protection that ends when you attack. Once it's gone, the next death is your last.
+- Beds have 100 health and heal after 3 seconds without a hit. Wool only breaks to bats and explosives.
+- Bats and guns are ladders, bought one step at a time. Dying drops you one step in each, but your first upgrade is yours for good.
+- 2:00 Diamond Rush, 4:00 Sheepocalypse, 7:00 all beds explode, 9:00 Wolf Hour.
+- Out of the match? You watch through a teammate's eyes. Click to switch.
+- Three maps for 4 teams, plus Ewe Vs Ewe for Red against Blue.
+
+---
+
+## For the people making it
+
+Unity 6000.6.5f1 with Mac and Windows build support. Everything is built in code, there are no imported assets.
+
+**Make a new release:** `./release.sh "What's new"`. That's all. It asks before adding any changed files, builds both games, checks them for private details, zips them, writes checksums, and publishes the next beta here. `./release.sh --dry-run` does everything except publish. It needs Unity, the signing key, and `gh` logged in to the account that owns this repo. The download links above always point to the newest release.
+
+**Send a quick update instead:** change code in `Assets/Scripts`, run `./ship.sh`, go to the menu (your game swaps itself) and host. Friends update when they press JOIN. In Unity: Baad Wars > Ship update.
+Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unity version) need a new release and a new download for everyone.
+
+**Signing key:** game updates only run if they are signed. The private key lives outside this project and must never be shared or committed: whoever has it can run code on your friends' computers. Back it up. If it's lost, make a new one, put its public half in `Assets/Boot/Loader.cs`, and everyone reinstalls. To build your own copy of the game, do the same with your own key.
+
+**Where things are** (`Assets/Scripts`):
+
+| File | Has |
+|---|---|
+| `Core.cs` | guns, shop prices, shared types |
+| `Game.cs` | rules, events, match flow (`BED_TOUGH`, `OVER_TIME`) |
+| `Bots.cs` | bots: each team's first one guards the bed |
+| `Maps.cs`, `Models.cs`, `Fx.cs` | islands, 3D models, effects and sounds |
+| `Skins.cs`, `Bodies.cs`, `WardrobeUI.cs` | clothes and hair, body shapes, the dress-up screen (add new items at the end of a list) |
+| `Emotes.cs`, `EmoteUI.cs` | emotes and their wheels |
+| `MainMenuUI.cs`, `MenuUI.cs`, `ShopUI.cs`, `EndUI.cs`, `Lobby.cs` | menus, shop, win screen, barnyard lobby and podium |
+| `Campaign.cs` | the second mode, not built yet; the file says how to add levels |
+| `Net.cs` | the network code |
