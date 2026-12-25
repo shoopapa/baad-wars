@@ -23,20 +23,19 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
 
     // ---------- input ----------
     void Update() {
-        PauseUpdate();
+        Keys.Tick(); PauseUpdate();
         var me = G.Me; var pc = PlayerCtl.I;
         bool canShop = G.phase == Phase.Playing && me != null && me.alive && pc != null && pc.nearShop && !Paused;
         if (!canShop) G.shopOpen = false;
-        else if (Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.E)) G.shopOpen = !G.shopOpen;
-        else if (Input.GetKeyDown(KeyCode.Escape)) G.shopOpen = false;
+        else if (Keys.Down(Act.Shop)) { G.shopOpen = !G.shopOpen; if (!G.shopOpen) Keys.Spend(Act.Shop); }
+        else if (G.shopOpen && Keys.Tap(KeyCode.Escape)) G.shopOpen = false; else if (G.shopOpen) ShopKeys();
         if (G.phase == Phase.Playing) BuildIcons();
         BoothUpdate(); EmoteUpdate(); MenuUpdate();
-        if (G.shopOpen) ShopKeys();
 
         // the cursor is only touched when something changes, so PlayerCtl can manage it in between
         if (G.phase != lastPhase || G.shopOpen != lastShop) {
             bool play = G.phase == Phase.Playing && !G.shopOpen && !Paused;
-            Cursor.lockState = play ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !play;
+            Keys.Grab(play);
             lastPhase = G.phase; lastShop = G.shopOpen;
         }
         if (me != null) { if (me.alive && me.hp < lastHp) flashUntil = Time.time + .5f; lastHp = me.hp; }
@@ -129,7 +128,7 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
             if (me.Invuln) { Edge(new Color(.2f, .95f, 1f, .4f), 70); Txt(new Rect(0, 470, W, 40), "INVINCIBLE " + (me.invulnUntil - Time.time).ToString("0.0"), 30, new Color(.3f, 1f, 1f)); }
             if (Time.time < flashUntil) Edge(new Color(1f, .05f, .05f, .7f * (flashUntil - Time.time) / .5f), 110);
             if (!G.shopOpen) Vitals(me, pc);
-            if (pc != null && pc.nearShop && !G.shopOpen) Txt(new Rect(0, 520, W, 36), "[B]  Shop", 26, Color.yellow);
+            if (pc != null && pc.nearShop && !G.shopOpen) Txt(new Rect(0, 520, W, 36), Keys.ShopHint, 26, Color.yellow);
         } else if (me != null && pc != null && pc.watching != null) Spectating(me, pc, cx, cy);
         else if (me != null) {
             Fill(new Rect(0, 0, W, H), new Color(.25f, 0, .05f, me.eliminated ? .15f : .45f));
@@ -143,7 +142,7 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
             Tilt(new Vector2(cx, 190), Mathf.Sin(Time.time * 5) * 2, 1 + Mathf.Abs(Mathf.Sin(Time.time * 6)) * .05f);
             Txt(new Rect(40, 120, W - 80, 140), G.banner, 50, Color.yellow, TextAnchor.MiddleCenter, true); GUI.matrix = baseM;
         }
-        if ((Input.GetKey(KeyCode.Tab) || lookScores || ShowScores) && !G.shopOpen) Scores(150);
+        if ((Keys.Held(Act.Scores) || lookScores || ShowScores) && !G.shopOpen) Scores(150);
     }
     readonly Dictionary<string, int> feedSizes = new Dictionary<string, int>();
     /// One line per message, so a long one gets smaller letters, down to where it still reads, before it runs into the clock.
@@ -197,11 +196,11 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
         Txt(new Rect(20, 654, 290, 46), Mathf.Max(0, me.hp) + " HP", 26, Color.white);
         for (int i = 0; i < 3; i++) { Box(new Rect(20 + i * 99, 606, 92, 40), Panel, 3); Coin(new Rect(31 + i * 99, 616, 20, 20), (Res)i); Txt(new Rect(55 + i * 99, 606, 54, 40), me.res[i].ToString(), me.res[i] > 999 ? 19 : 22, Color.white); }
 
-        const float sw = 66; float x = Mathf.Max(W / 2 - 7 * sw / 2, 320); var gunItem = pc != null ? pc.GunSlot : Item.Pistol; // fixed slots, same numbers as the shop
+        const float sw = 66; float x = Mathf.Max(W / 2 - 7 * sw / 2, 320); var gunItem = pc != null ? pc.GunSlot : Item.Pistol; // fixed slots, each with its own key
         for (int n = 0; n < 7; n++, x += sw) {
             var it = n == 0 ? Item.Bat : n == 1 ? gunItem : Item.Wool + (n - 2); int have = me.items[(int)it]; bool sel = pc != null && pc.held == it, off = have <= 0;
             var r = new Rect(x, sel ? 632 : 642, sw - 5, 60); Round(r, sel ? Pink : new Color(.1f, .1f, .16f, off ? .5f : .85f), 8);
-            Txt(new Rect(r.x + 6, r.y + 3, 24, 18), (n + 1).ToString(), 13, off ? new Color(1, 1, 1, .55f) : Color.yellow, TextAnchor.UpperLeft); if (off) continue;
+            string key = Keys.Hotbar[n]; Txt(new Rect(r.x + 6, r.y + 3, r.width - 8, 18), key, key.Length < 3 ? 13 : key.Length < 8 ? 11 : 9, off ? new Color(1, 1, 1, .55f) : Color.yellow, TextAnchor.UpperLeft); if (off) continue;
             var ic = Icon(it, G.LookTier(me, it)); if (ic) Img(new Rect(r.x + 8, r.y + 8, r.width - 16, 44), ic, Color.white, ScaleMode.ScaleToFit); else Txt(new Rect(r.x, r.y + 14, r.width, 34), ItemNames[(int)it], 12, Color.white);
             if (n >= 2) Txt(new Rect(r.x, r.y + 40, r.width - 5, 18), have.ToString(), 15, Color.white, TextAnchor.LowerRight);
         }

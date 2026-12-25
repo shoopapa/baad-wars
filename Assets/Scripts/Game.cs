@@ -54,6 +54,7 @@ public class Game : MonoBehaviour {
             if (a[i] == "-speed") Time.timeScale = float.Parse(a[i + 1]);
             if (a[i] == "-testlook") StartCoroutine(GetComponent<UI>().TestLook(a[i + 1]));
             if (a[i] == "-testshop") StartCoroutine(TestShop());
+            if (a[i] == "-testkeys") StartCoroutine(GetComponent<UI>().TestKeys(a[i + 1])); if (a[i] == "-keylog") StartCoroutine(GetComponent<UI>().KeyLog());
             if (a[i] == "-testmap") StartCoroutine(TestMap(int.Parse(a[i + 1]), a[i + 2]));
         }
     }
@@ -164,10 +165,10 @@ public class Game : MonoBehaviour {
     }
     void LateUpdate() {
         Net.Flush();
-        if ((G.phase == Phase.Lobby || G.phase == Phase.Menu || UI.Party) && PlayerCtl.I && UI.I.Yard && UI.I.Yard.gameObject.activeSelf) { UI.I.Yard.Shoot(PlayerCtl.I.cam); Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+        if ((G.phase == Phase.Lobby || G.phase == Phase.Menu || UI.Party) && PlayerCtl.I && UI.I.Yard && UI.I.Yard.gameObject.activeSelf) { UI.I.Yard.Shoot(PlayerCtl.I.cam); Keys.Grab(false); }
         else if (G.phase == Phase.Over && PlayerCtl.I) { // pull back from wherever you were looking
-            var c = PlayerCtl.I.cam.transform; float k = Mathf.Clamp01((Time.time - G.overAt) / UI.SPLASH); k = 1 - (1 - k) * (1 - k); c.SetPositionAndRotation(endPos + (endRot * Vector3.back * 5 + Vector3.up * 3) * k, Quaternion.Slerp(endRot, Quaternion.Euler(24, endRot.eulerAngles.y, 0), k)); PlayerCtl.I.cam.fieldOfView = Mathf.Lerp(PlayerCtl.I.cam.fieldOfView, 60, Time.deltaTime * 3); Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
-        else if (G.phase != Phase.Playing && PlayerCtl.I && PlayerCtl.I.cam) { PlayerCtl.I.cam.fieldOfView = 65; float a = Time.time * .08f; var cam = PlayerCtl.I.cam.transform; cam.position = new Vector3(Mathf.Cos(a) * 62, 26, Mathf.Sin(a) * 62); cam.LookAt(Vector3.up * 2); Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+            var c = PlayerCtl.I.cam.transform; float k = Mathf.Clamp01((Time.time - G.overAt) / UI.SPLASH); k = 1 - (1 - k) * (1 - k); c.SetPositionAndRotation(endPos + (endRot * Vector3.back * 5 + Vector3.up * 3) * k, Quaternion.Slerp(endRot, Quaternion.Euler(24, endRot.eulerAngles.y, 0), k)); PlayerCtl.I.cam.fieldOfView = Mathf.Lerp(PlayerCtl.I.cam.fieldOfView, 60, Time.deltaTime * 3); Keys.Grab(false); }
+        else if (G.phase != Phase.Playing && PlayerCtl.I && PlayerCtl.I.cam) { PlayerCtl.I.cam.fieldOfView = 65; float a = Time.time * .08f; var cam = PlayerCtl.I.cam.transform; cam.position = new Vector3(Mathf.Cos(a) * 62, 26, Mathf.Sin(a) * 62); cam.LookAt(Vector3.up * 2); Keys.Grab(false); }
     }
 
     Vector3 endPos; Quaternion endRot = Quaternion.identity;

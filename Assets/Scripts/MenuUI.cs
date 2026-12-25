@@ -8,13 +8,13 @@ public partial class UI {
     (string title, string detail, string yes, System.Action go) ask;
     static float vol = .8f;
 
-    static void LoadSettings() { Sfx.Begin(); PlayerCtl.sens = PlayerPrefs.GetFloat("sens", 2); PlayerCtl.FOV = PlayerPrefs.GetFloat("fov", 85); AudioListener.volume = vol = PlayerPrefs.GetFloat("vol", 1); }
+    static void LoadSettings() { Sfx.Begin(); PlayerCtl.sens = PlayerPrefs.GetFloat("sens", 2); PlayerCtl.FOV = PlayerPrefs.GetFloat("fov", 85); AudioListener.volume = vol = PlayerPrefs.GetFloat("vol", 1); Keys.Load(); }
     static void SaveSettings() { PlayerPrefs.SetFloat("sens", PlayerCtl.sens); PlayerPrefs.SetFloat("fov", PlayerCtl.FOV); PlayerPrefs.SetFloat("vol", vol); Sfx.Save(); PlayerPrefs.Save(); }
 
-    void OpenPause(string p = "main") { Paused = true; page = p; back = ""; G.shopOpen = false; WheelOpen = false; Sfx.Play2D("click", .5f); }
-    void ClosePause() { if (!Paused) return; Paused = false; leaving = false; slide = null; SaveSettings(); }
-    void GoBack() { leaving = false; slide = null; if (page == "main" || back == "") ClosePause(); else { page = back; back = page == "main" ? "" : "main"; } }
-    void Page(string p) { back = page; page = p; }
+    void OpenPause(string p = "main") { Paused = true; page = p; back = keyNote = ""; G.shopOpen = false; WheelOpen = false; Sfx.Play2D("click", .5f); }
+    void ClosePause() { if (!Paused) return; Paused = false; leaving = choosing = false; slide = null; SaveSettings(); }
+    void GoBack() { leaving = false; slide = null; if (page == "main" || back == "") ClosePause(); else { page = back; back = page == "main" || G.phase == Phase.Menu ? "" : "main"; } }
+    void Page(string p) { back = page; page = p; keyNote = ""; }
     /// Are you sure? No goes back to where you were.
     void Ask(string title, string detail, string yes, System.Action go) { back = Paused ? page : ""; Paused = true; page = "ask"; G.shopOpen = false; WheelOpen = false; ask = (title, detail, yes, go); }
     static int Friends => G.players.Values.Count(p => !p.bot && p.id != G.myId);
@@ -24,9 +24,9 @@ public partial class UI {
     }
 
     void PauseUpdate() { // runs before the shop, wheel and wardrobe look at Esc
-        if (G.phase != lastPhase) ClosePause();
-        if (Input.GetKeyDown(KeyCode.F10) && G.phase != Phase.Menu && !dressing) { if (Paused && leaving) { ClosePause(); Net.Leave(); return; } if (!Paused || page != "ask") AskLeave(); }
-        if (!Input.GetKeyDown(KeyCode.Escape) || dressing) return;
+        if (G.phase != lastPhase) ClosePause(); if (ChooseUpdate()) return;
+        if (Keys.Tap(KeyCode.F10) && G.phase != Phase.Menu && !dressing) { if (Paused && leaving) { ClosePause(); Net.Leave(); return; } if (!Paused || page != "ask") AskLeave(); }
+        if (!Keys.Tap(KeyCode.Escape) || dressing) return;
         if (Paused) GoBack(); else if (G.phase == Phase.Menu) MenuBack(); else if (!G.shopOpen && !WheelOpen) OpenPause();
     }
 
@@ -60,28 +60,23 @@ public partial class UI {
         if (Btn(new Rect(r.x + 40 + half, r.yMax - 76, half, 52), ask.yes, Bad, 22)) { var go = ask.go; if (back == "players") GoBack(); else ClosePause(); go(); }
     }
     void Settings() {
-        var r = Sheet("SETTINGS", 520, 564); float y = r.y + 72;
+        var r = Sheet("SETTINGS", 520, 618); float y = r.y + 72;
         PlayerCtl.sens = Slider(r, ref y, "Mouse speed", PlayerCtl.sens, .2f, 8, .1f, v => v.ToString("0.0"));
         PlayerCtl.FOV = Slider(r, ref y, "How wide you see", PlayerCtl.FOV, 65, 110, 1, v => v.ToString("0") + "\u00b0");
         AudioListener.volume = vol = Slider(r, ref y, "Volume", vol, 0, 1, .05f, v => v < .01f ? "off" : Mathf.RoundToInt(v * 100) + "%");
         Sfx.Effects = Slider(r, ref y, "Sound effects", Sfx.Effects, 0, 1, .05f, v => v < .01f ? "off" : Mathf.RoundToInt(v * 100) + "%"); Sfx.Music = Slider(r, ref y, "Dance music", Sfx.Music, 0, 1, .05f, v => v < .01f ? "off" : Mathf.RoundToInt(v * 100) + "%");
         Txt(new Rect(r.x + 30, y, 200, 44), "Full screen", 19, Color.white, TextAnchor.MiddleLeft);
-        if (Btn(new Rect(r.xMax - 130, y, 100, 44), Screen.fullScreen ? "ON" : "OFF", Screen.fullScreen ? Go : Grey, 19)) { if (Screen.fullScreen) Screen.SetResolution(1280, 720, FullScreenMode.Windowed); else Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow); }
+        if (Btn(new Rect(r.xMax - 130, y, 100, 44), Screen.fullScreen ? "ON" : "OFF", Screen.fullScreen ? Go : Grey, 19)) { if (Screen.fullScreen) Screen.SetResolution(1280, 720, FullScreenMode.Windowed); else Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow); } y += 54;
+        Txt(new Rect(r.x + 30, y, 260, 44), "Keys and buttons", 19, Color.white, TextAnchor.MiddleLeft); if (Btn(new Rect(r.xMax - 170, y, 140, 44), "CHANGE", Lilac, 19)) { SaveSettings(); Page("controls"); return; }
         Back(r);
     }
     float Slider(Rect r, ref float y, string name, float v, float min, float max, float step, System.Func<float, string> show) {
         Txt(new Rect(r.x + 30, y, 300, 26), name, 19, Color.white, TextAnchor.MiddleLeft); Txt(new Rect(r.xMax - 130, y, 100, 26), show(v), 19, Color.yellow, TextAnchor.MiddleRight);
-        var bar = new Rect(r.x + 30, y + 32, r.width - 60, 16); var e = Event.current; if (!Input.GetMouseButton(0)) slide = null;
+        var bar = new Rect(r.x + 30, y + 32, r.width - 60, 16); var e = Event.current; if (!Keys.Pressed(KeyCode.Mouse0)) slide = null;
         if (e.type == EventType.MouseDown && e.button == 0 && new Rect(bar.x - 12, bar.y - 10, bar.width + 24, 36).Contains(e.mousePosition)) slide = name;
         if (slide == name && (e.type == EventType.MouseDown || e.type == EventType.MouseDrag)) { v = Mathf.Clamp(Mathf.Round(Mathf.Lerp(min, max, (e.mousePosition.x - bar.x) / bar.width) / step) * step, min, max); e.Use(); }
         float at = Mathf.InverseLerp(min, max, v); Box(bar, new Color(.12f, .1f, .2f), 3); Fill(new Rect(bar.x + 3, bar.y + 3, (bar.width - 6) * at, bar.height - 6), Pink); Box(new Rect(bar.x + bar.width * at - 9, bar.y - 6, 18, 28), slide == name ? Color.yellow : Color.white, 3);
         y += 72; return v;
-    }
-    static readonly string[,] Keys = { { "W A S D", "Run" }, { "Space", "Jump" }, { "Shift", "Walk (steadier aim)" }, { "Ctrl", "Crouch (fits one-block gaps)" }, { "Left click", "Shoot, bonk, build, throw" }, { "Right click / Q", "Grapple (hold)" }, { "Right click on Sniper", "Scope" }, { "1   2   3-7", "Bat, gun, items" }, { "R", "Reload" }, { "B", "Shop, next to the shop sheep" }, { "T", "Emotes (hold)" }, { "Tab", "Scores" }, { "Esc / F10", "Menu / leave" } };
-    void Controls() {
-        int n = Keys.GetLength(0); var r = Sheet("CONTROLS", 560, 148 + n * 32); 
-        for (int i = 0; i < n; i++) { float y = r.y + 64 + i * 32; if (i % 2 == 0) Fill(new Rect(r.x + 20, y, r.width - 40, 32), new Color(1, 1, 1, .06f)); Txt(new Rect(r.x + 34, y, 220, 32), Keys[i, 0], 18, Color.yellow, TextAnchor.MiddleLeft); Txt(new Rect(r.x + 250, y, 290, 32), Keys[i, 1], 18, Color.white, TextAnchor.MiddleLeft); }
-        Back(r);
     }
     Vector2 playersAt;
     void Players() {
@@ -103,8 +98,8 @@ public partial class UI {
         { float w = 0; while (Friends < 2 && w < 30) { w += Time.unscaledDeltaTime; yield return null; } } yield return S(4); Say("two friends joined", Friends == 2);
         OpenPause(); yield return S(.4f); Pic("lobby_menu"); yield return S(.3f); Page("players"); yield return S(.3f); Pic("players"); yield return S(.3f); GoBack(); Say("back goes to the first page", Paused && page == "main"); GoBack(); Say("and then closes", !Paused);
         AskLeave(); yield return S(.3f); Pic("leave_host"); yield return S(.3f); GoBack(); Say("no keeps you in", !Paused && G.phase == Phase.Lobby);
-        Net.ToServer(Msg.Start, true); yield return S(4); var c = PlayerCtl.I; Say("match on, mouse grabbed", G.phase == Phase.Playing && Cursor.lockState == CursorLockMode.Locked || !Application.isFocused);
-        OpenPause(); yield return S(.4f); Pic("match_menu"); Say("mouse free in the menu", Cursor.lockState == CursorLockMode.None); yield return S(.3f); Page("settings"); yield return S(.3f); Pic("settings"); yield return S(.3f); PlayerCtl.FOV = 110; GoBack(); Page("controls"); yield return S(.3f); Pic("controls"); yield return S(.3f); GoBack(); GoBack(); yield return S(.8f); Say($"wider view works ({c.cam.fieldOfView:0})", c.cam.fieldOfView > 105); PlayerCtl.FOV = f0; PlayerCtl.sens = s0; SaveSettings();
+        Net.ToServer(Msg.Start, true); yield return S(4); var c = PlayerCtl.I; Say("match on, mouse grabbed", G.phase == Phase.Playing && Keys.Grabbed);
+        OpenPause(); yield return S(.4f); Pic("match_menu"); Say("mouse free in the menu", !Keys.Grabbed); yield return S(.3f); Page("settings"); yield return S(.3f); Pic("settings"); yield return S(.3f); PlayerCtl.FOV = 110; GoBack(); Page("controls"); yield return S(.3f); Pic("controls"); yield return S(.3f); GoBack(); GoBack(); yield return S(.8f); Say($"wider view works ({c.cam.fieldOfView:0})", c.cam.fieldOfView > 105); PlayerCtl.FOV = f0; PlayerCtl.sens = s0; SaveSettings();
         Net.ServerFrom(1, Msg.End, false); Net.ServerFrom(1, Msg.Kick, 2); yield return S(.5f); Say("friends can't end it or kick", G.phase == Phase.Playing && Friends == 2);
         G.Me.kills = 5; Game.I.TestBed(1); yield return S(.5f); int broke = Beds(); Net.ToServer(Msg.End, true); yield return S(1.5f); Say($"restart: beds {broke} -> {Beds()}, kills {G.Me.kills}", G.phase == Phase.Playing && broke == G.TeamCount - 1 && Beds() == G.TeamCount && G.teams[1].bed && G.Me.kills == 0 && G.Me.alive && Friends == 2 && G.players.Values.Count(p => p.bot) > 0 && Time.time - G.matchStart < 4);
         yield return S(2); int map = G.mapIndex; Net.ToServer(Msg.End, false); yield return S(1.5f); Say("end goes to the lobby, same map, nobody lost", G.phase == Phase.Lobby && G.mapIndex == map && Friends == 2 && G.players.Values.All(p => !p.bot) && yard.gameObject.activeSelf); Pic("ended"); yield return S(.3f);

@@ -18,6 +18,7 @@ public partial class PlayerCtl : MonoBehaviour {
     readonly int[] mags = new int[12]; readonly float[] nextFire = new float[12];
     bool alive = true, fell, released, active, swallow, charging, grounded, jumpHeld, walkHeld, crouchHeld;
     Vector2 move; Vector3 groundN = Vector3.up;
+    const float JUMP_MEMORY = .1f; float jumpUntil = -9; // a wheel notch lasts one frame, so the next physics steps get to see it too
     float lastGround = -9, lastJump = -9, slideUntil, prevVy, ropeLen, nextGrapple, dip;
     float sprayIdx, lastShot = -9, reloadStart, chargeStart, swingAt = -9, vmKick, bobT, equipAt;
     Vector2 punch, punchTarget, sway; // x = pitch, y = yaw
@@ -42,7 +43,7 @@ public partial class PlayerCtl : MonoBehaviour {
         rope.useWorldSpace = true; rope.positionCount = 2; rope.startWidth = .03f; rope.endWidth = .06f; rope.enabled = false;
         ResetAmmo();
     }
-    void OnDestroy() { if (self) Destroy(self.gameObject); if (rope) Destroy(rope.gameObject); if (I == this) I = null; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+    void OnDestroy() { if (self) Destroy(self.gameObject); if (rope) Destroy(rope.gameObject); if (I == this) I = null; Keys.Grab(false); }
 
     // ---------- public API ----------
     public bool HandsShown => vmRoot.gameObject.activeSelf; public void HideHands(bool h) => vmRoot.localScale = h ? Vector3.zero : Vector3.one; // for photos
@@ -68,19 +69,20 @@ public partial class PlayerCtl : MonoBehaviour {
 
     // ---------- per frame ----------
     void Update() {
-        if (G.map == null || G.phase == Phase.Menu) { active = false; released = false; move = Vector2.zero; crouchHeld = false; SetCursor(false); Drop(); ThirdPerson(null); vmRoot.gameObject.SetActive(false); return; }
+        if (G.map == null || G.phase == Phase.Menu) { active = false; released = false; move = Vector2.zero; crouchHeld = false; Keys.Grab(false); Drop(); ThirdPerson(null); vmRoot.gameObject.SetActive(false); return; }
         cam.backgroundColor = G.map.sky;
         bool can = G.phase == Phase.Playing && !G.shopOpen;
         bool was = !released; released = UI.Paused;
-        bool locked = can && !released; SetCursor(locked);
+        bool locked = can && !released; Keys.Grab(locked);
         bool hands = G.phase == Phase.Playing && (alive ? !BodyShown : watching != null); if (vmRoot.gameObject.activeSelf != hands) vmRoot.gameObject.SetActive(hands); // no giant bat in the lobby
         var me = G.Me;
         active = locked && alive && me != null;
-        if (!active || UI.WheelOpen) swallow = true; else if (!Input.GetMouseButton(0)) swallow = false;
+        if (!active || UI.WheelOpen) swallow = true; else if (!Keys.Held(Act.Fire)) swallow = false;
+        if (!active) jumpUntil = -9; else if (Keys.Rolled(Act.Jump)) jumpUntil = Time.time + JUMP_MEMORY;
 
         if (!alive) {
             ThirdPerson(null); nearShop = false; bool click = locked && was && Time.time > diedAt + DEATH_LOOK; // was: the click that grabs the cursor back doesn't count
-            if (click && Input.GetMouseButtonDown(0)) Cycle(1); else if (click && Input.GetMouseButtonDown(1)) Cycle(-1); return;
+            if (click && Keys.Tap(KeyCode.Mouse0)) Cycle(1); else if (click && Keys.Tap(KeyCode.Mouse1)) Cycle(-1); return;
         }
         nearShop = false;
         foreach (var s in G.map.shop) if ((s - transform.position).sqrMagnitude < 25) nearShop = true;
@@ -88,10 +90,10 @@ public partial class PlayerCtl : MonoBehaviour {
 
         move = Vector2.zero; jumpHeld = walkHeld = crouchHeld = false; Vector2 look = Vector2.zero;
         if (active) {
-            move = new Vector2((Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0), (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0));
-            jumpHeld = Input.GetKey(KeyCode.Space); walkHeld = Input.GetKey(KeyCode.LeftShift); crouchHeld = Input.GetKey(CROUCH_KEY);
+            move = new Vector2((Keys.Held(Act.Right) ? 1 : 0) - (Keys.Held(Act.Left) ? 1 : 0), (Keys.Held(Act.Forward) ? 1 : 0) - (Keys.Held(Act.Back) ? 1 : 0));
+            jumpHeld = Keys.Held(Act.Jump); walkHeld = Keys.Held(Act.Walk); crouchHeld = Keys.Held(Act.Crouch);
             if (Hands != null) (move, crouchHeld, jumpHeld) = Hands.Value;
-            look = new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * sens * (cam.fieldOfView / FOV); if (UI.WheelOpen) look = Vector2.zero;
+            look = Keys.Look * sens * (cam.fieldOfView / FOV); if (UI.WheelOpen) look = Vector2.zero;
             yaw = Mathf.Repeat(yaw + look.x, 360); pitch = Mathf.Clamp(pitch - look.y, -89, 89);
         }
         UpdateRecoil();
@@ -100,7 +102,7 @@ public partial class PlayerCtl : MonoBehaviour {
 
         if (me != null) {
             if (held != Item.Bat && me.items[(int)held] <= 0) Select(me.items[(int)lastGun] > 0 ? lastGun : BestGun(me));
-            if (me.emote >= 0 && (me.hp < emoteHp || grappling || (active && !UI.WheelOpen && (move != Vector2.zero || jumpHeld || Input.GetKeyDown(CROUCH_KEY) || Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Alpha2))))) Emotes.Stop();
+            if (me.emote >= 0 && (me.hp < emoteHp || grappling || (active && !UI.WheelOpen && (move != Vector2.zero || jumpHeld || Time.time < jumpUntil || Keys.Down(Act.Crouch) || Keys.Down(Act.Fire) || Keys.Down(Act.Grapple) || Keys.Down(Act.Scope) || Keys.Down(Act.Reload) || Keys.Down(Act.Bat) || Keys.Down(Act.Gun))))) Emotes.Stop();
             emoteHp = me.hp; if (active && UI.WheelOpen) { charging = false; scoped = false; } else if (active) { SelectInput(me); GrappleInput(me); WeaponInput(); }
             else { charging = false; scoped = false; Drop(); }
         }
@@ -128,11 +130,6 @@ public partial class PlayerCtl : MonoBehaviour {
         else if (!alive && watching != null) Watch(null);
         rope.enabled = grappling && alive;
         if (rope.enabled) { rope.SetPosition(0, cam.transform.TransformPoint(-.28f, -.3f, .45f)); rope.SetPosition(1, hook); }
-    }
-    static void SetCursor(bool locked) {
-        var m = locked ? CursorLockMode.Locked : CursorLockMode.None;
-        if (Cursor.lockState != m) Cursor.lockState = m;
-        if (Cursor.visible == locked) Cursor.visible = !locked;
     }
     // ---------- spectating: after a beat on your own death, look out of a teammate's eyes. Left click next, right click previous ----------
     const float DEATH_LOOK = 1; float diedAt = -9; int watchId = -1; public PlayerInfo watching;
@@ -176,7 +173,6 @@ public partial class PlayerCtl : MonoBehaviour {
     float HSpeed() { var v = rb.linearVelocity; v.y = 0; return v.magnitude; }
 
     // ---------- crouching: a shorter body with the feet where they were, so it never lifts you onto anything ----------
-    public const KeyCode CROUCH_KEY = KeyCode.LeftControl;
     CapsuleCollider body; bool crouched; float low, landed; static readonly Collider[] inWay = new Collider[4]; // low: how far down the eyes are, 0-1
     public bool Crouched => crouched;
     void SetCrouch(bool c) { if (c == crouched) return; crouched = c; body.height = c ? SMALL : TALL; body.center = Vector3.up * body.height / 2; if (c) Emotes.Stop(); }
@@ -211,9 +207,9 @@ public partial class PlayerCtl : MonoBehaviour {
         float boots = Boots(), max = RUN * boots * (walkHeld || crouched ? .5f : 1) * (scoped ? .55f : 1);
         Vector3 wish = Quaternion.Euler(0, yaw, 0) * new Vector3(move.x, 0, move.y); if (wish.sqrMagnitude > 1) wish.Normalize();
 
-        if (jumpHeld && now - lastGround < .1f && now > lastJump + .2f && (!crouched || now > landed + .25f && RoomToStand)) { // crouched: no hopping on straight after landing, or it would be a way to run while small
+        if ((jumpHeld || now < jumpUntil) && now - lastGround < .1f && now > lastJump + .2f && (!crouched || now > landed + .25f && RoomToStand)) { // crouched: no hopping on straight after landing, or it would be a way to run while small
             v.y = Mathf.Max(v.y, 0) + JUMP * Mathf.Sqrt(boots); // no friction on this tick, so bhop keeps speed
-            v.y = Mathf.Min(v.y, JUMP * 1.4f); lastJump = now; lastGround = -9; grounded = false; Sfx.Play2D("jump");
+            v.y = Mathf.Min(v.y, JUMP * 1.4f); lastJump = now; lastGround = jumpUntil = -9; grounded = false; Sfx.Play2D("jump");
         }
         if (grounded && !grappling && now > slideUntil) {
             var flat = Vector3.ProjectOnPlane(v, groundN); float sp = flat.magnitude;
@@ -241,8 +237,8 @@ public partial class PlayerCtl : MonoBehaviour {
     }
 
     void GrappleInput(PlayerInfo me) {
-        bool rmb = held != Item.Sniper;
-        bool down = Input.GetKeyDown(KeyCode.Q) || (rmb && Input.GetMouseButtonDown(1)), hold = Input.GetKey(KeyCode.Q) || (rmb && Input.GetMouseButton(1));
+        bool sniper = held == Item.Sniper; // then a key that does both only scopes
+        bool down = sniper ? Keys.Down(Act.Grapple, Act.Scope) : Keys.Down(Act.Grapple), hold = sniper ? Keys.Held(Act.Grapple, Act.Scope) : Keys.Held(Act.Grapple);
         if (grappling && !hold) Drop();
         if (down && !grappling && me.items[(int)Item.Grapple] > 0 && Time.time > nextGrapple) {
             if (Physics.Raycast(cam.transform.position, cam.transform.forward, out var h, 45, MASK, QueryTriggerInteraction.Ignore)) {
@@ -261,25 +257,25 @@ public partial class PlayerCtl : MonoBehaviour {
         nextFire[(int)i] = Mathf.Max(nextFire[(int)i], Time.time + .3f); Sfx.Play2D("equip");
     }
     void SelectInput(PlayerInfo me) {
-        // Fixed slots: 1 melee, 2 gun (again to cycle the ones you own), 3-7 utility
+        // Fixed slots: melee, gun (again to cycle the ones you own), five utility
         int tier = G.RangedLevel(me); if (tier > gunTier) { lastGun = G.Ranged[tier - 1]; if (gunTier > 0 && G.Gun(held) != null) Select(lastGun); } gunTier = tier;
         if (me.items[(int)lastGun] <= 0) lastGun = G.Ranged[tier - 1];
-        if (Input.GetKeyDown(KeyCode.Alpha1)) Select(Item.Bat);
-        if (Input.GetKeyDown(KeyCode.Alpha2)) {
+        if (Keys.Down(Act.Bat)) Select(Item.Bat);
+        if (Keys.Down(Act.Gun)) {
             if (me.items[(int)lastGun] <= 0) { } else if (G.Gun(held) == null) Select(lastGun);
             else { int at = System.Array.IndexOf(G.Ranged, held); for (int n = 1; n < G.Ranged.Length; n++) { var g = G.Ranged[(at - n + G.Ranged.Length) % G.Ranged.Length]; if (me.items[(int)g] > 0) { Select(g); break; } } }
         }
-        for (int k = 0; k < 5; k++) if (Input.GetKeyDown(KeyCode.Alpha3 + k) && me.items[(int)Item.Wool + k] > 0) Select(Item.Wool + k);
+        for (int k = 0; k < 5; k++) if (Keys.Down(Act.Wool + k) && me.items[(int)Item.Wool + k] > 0) Select(Item.Wool + k);
+        int step = (Keys.Down(Act.NextItem) ? 1 : 0) - (Keys.Down(Act.PrevItem) ? 1 : 0); if (step == 0) return;
         var own = new List<Item> { Item.Bat }; if (me.items[(int)lastGun] > 0) own.Add(lastGun); for (var i = Item.Wool; i < Item.Grapple; i++) if (me.items[(int)i] > 0) own.Add(i);
-        float s = Input.mouseScrollDelta.y;
-        if (Mathf.Abs(s) > .01f && own.Count > 0) { int at = Mathf.Max(0, own.IndexOf(held)); Select(own[(at + (s < 0 ? 1 : own.Count - 1)) % own.Count]); }
+        int now = Mathf.Max(0, own.IndexOf(held)); Select(own[(now + step + own.Count) % own.Count]);
     }
     void WeaponInput() {
-        bool hold = Input.GetMouseButton(0) && !swallow, down = Input.GetMouseButtonDown(0) && !swallow; int hi = (int)held; float now = Time.time;
+        bool hold = Keys.Held(Act.Fire) && !swallow, down = Keys.Down(Act.Fire) && !swallow; int hi = (int)held; float now = Time.time;
         var g = G.Gun(held);
-        scoped = g != null && g.zoom > 1 && Input.GetMouseButton(1) && !reloading;
+        scoped = g != null && g.zoom > 1 && Keys.Held(Act.Scope) && !reloading;
         if (g != null) {
-            if (Input.GetKeyDown(KeyCode.R)) StartReload(g);
+            if (Keys.Down(Act.Reload)) StartReload(g);
             if (reloading || now < nextFire[hi]) return;
             if (mags[hi] <= 0) { if (down) Sfx.Play2D("dry"); if (hold || now > lastShot + .4f) StartReload(g); return; }
             if (g.auto ? hold : down) FireGun(g);
@@ -287,7 +283,7 @@ public partial class PlayerCtl : MonoBehaviour {
         else if (held == Item.Wool) { if (hold && now >= nextFire[hi]) { nextFire[hi] = now + .15f; PlaceWool(); } }
         else {
             if (down && now >= nextFire[hi]) { charging = true; chargeStart = now; Sfx.Play2D("charge"); }
-            if (charging && !Input.GetMouseButton(0)) {
+            if (charging && !Keys.Held(Act.Fire)) {
                 charging = false; nextFire[hi] = now + .6f; swingAt = now; Sfx.Play2D("throw");
                 float power = Mathf.Lerp(.6f, 1.05f, (now - chargeStart) / .5f);
                 Net.ToServer(Msg.Throw, hi, cam.transform.position + cam.transform.forward * .4f, cam.transform.forward * 22 * power + Vector3.up * 1.5f + rb.linearVelocity * .5f);

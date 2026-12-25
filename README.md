@@ -78,6 +78,8 @@ Still stuck? Allow BaadWars in the host's firewall. It uses TCP 7787 and 7789, a
 | T (hold) | emotes |
 | Tab / Esc | scores / menu |
 
+These are the keys you start with. Change any of them under **CONTROLS**, from the main menu or with Esc during a match: click a box, then press a key or a mouse button, or roll the wheel. Every action has room for two keys, and one key can do several things at once: put the wheel on Jump and it still switches items too, until you clear it there with the small ×. Things you hold down, like running or the grappling hook, can't go on the wheel. Esc and F10 (leave) always stay put, and so do the number keys inside the shop.
+
 ![The main menu](docs/menu.png)
 ![The wardrobe: a sheep in a Santa hat, a puffer jacket and a tutu](docs/wardrobe.png)
 
@@ -119,11 +121,13 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 | `Skins.cs`, `Bodies.cs`, `WardrobeUI.cs` | clothes and hair, body shapes, the dress-up screen (add new items at the end of a list) |
 | `Emotes.cs`, `EmoteUI.cs` | emotes and their wheels |
 | `MainMenuUI.cs`, `MenuUI.cs`, `ShopUI.cs`, `EndUI.cs`, `Lobby.cs` | menus, shop, win screen, barnyard lobby and podium |
+| `Keys.cs`, `KeysUI.cs` | every key, button and wheel notch, what they do and the hints that name them; the CONTROLS page. Ask `Keys.Down`, `Held` or `Up` for an action, never `Input` |
 | `Campaign.cs` | the second mode, not built yet; the file says how to add levels |
 | `Net.cs`, `Sync.cs`, `Updates.cs` | playing over the network, where everybody is (30 times a second, smoothed), looking for updates here |
 | `CrouchTest.cs` | `-testcrouch dir` and `-testcrouchnet dir`: tunnels, blocks overhead, poses and hits, with real copies of the game |
 | `Batch.cs`, `UICache.cs` | the two things that keep it fast, see below |
 | `PerfTest.cs` | `-testperf dir` measures every screen and map, `-testpix dir` takes the same pictures every time, `-testnet file seconds` logs how smoothly others move |
+| `KeysTest.cs` | `-autohost 0 -testkeys dir` checks the keys and jumping with the wheel, `-keylog` writes down what the real ones do |
 
 **Testing match settings:** add these when starting the game. Tests keep their own saved settings, away from yours.
 - `-autolobby -testsettings dir` checks every setting. It waits for a second copy with `-autojoin 127.0.0.1 -testsettingsjoin dir`.

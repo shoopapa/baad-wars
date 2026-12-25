@@ -21,10 +21,10 @@ public partial class UI {
     void Pic(Rect r, Texture t, float a) => Img(r, t, new Color(1, 1, 1, a), ScaleMode.ScaleToFit);
 
     // ---------- buying ----------
-    void ShopKeys() { // same numbers as the hotbar
+    void ShopKeys() { // always the number keys, whatever the hotbar uses
         var me = G.Me; if (me == null) return;
-        if (Input.GetKeyDown(KeyCode.Alpha1)) TryBuy(FirstMelee + Mathf.Min(G.MeleeLevel(me) - 1, 2)); if (Input.GetKeyDown(KeyCode.Alpha2)) TryBuy(FirstRanged + Mathf.Min(G.RangedLevel(me) - 1, 3));
-        for (int i = 0; i < 6; i++) if (Input.GetKeyDown(KeyCode.Alpha3 + i)) TryBuy(FirstUtil + i);
+        if (Keys.Tap(KeyCode.Alpha1)) TryBuy(FirstMelee + Mathf.Min(G.MeleeLevel(me) - 1, 2)); if (Keys.Tap(KeyCode.Alpha2)) TryBuy(FirstRanged + Mathf.Min(G.RangedLevel(me) - 1, 3));
+        for (int i = 0; i < 6; i++) if (Keys.Tap(KeyCode.Alpha3 + i)) TryBuy(FirstUtil + i);
     }
     void TryBuy(int i) {
         if (G.CanBuy(G.Me, G.Shop[i]) == BuyState.Ok) { Net.ToServer(Msg.Buy, i); boughtIdx = i; boughtAt = Time.time; Sfx.Play2D("buy"); }
@@ -54,7 +54,7 @@ public partial class UI {
         float pw = 1080, x = W / 2 - pw / 2, y = 56, pad = 20; Round(new Rect(x, y, pw, 612), Ink, 18);
         Lbl(new Rect(x + pad, y + 12, 200, 40), "Shop", 30, Color.white);
         for (int i = 0; i < 3; i++) { var r = new Rect(x + pw - 540 + i * 132, y + 15, 124, 34); Round(r, Card, 9); Coin(new Rect(r.x + 11, r.y + 10, 14, 14), (Res)i); Lbl(new Rect(r.x + 32, r.y, 50, 34), me.res[i].ToString(), 19, Color.white); Lbl(new Rect(r.x, r.y, r.width - 10, 34), ((Res)i).ToString(), 12, Soft, TextAnchor.MiddleRight, false); }
-        var cl = new Rect(x + pw - pad - 110, y + 15, 110, 34); Round(cl, cl.Contains(Event.current.mousePosition) ? Bad : Card, 9); Lbl(cl, "Close  [B]", 15, Color.white, TextAnchor.MiddleCenter); if (GUI.Button(cl, GUIContent.none, GUIStyle.none)) { G.shopOpen = false; return; }
+        var cl = new Rect(x + pw - pad - 110, y + 15, 110, 34); Round(cl, cl.Contains(Event.current.mousePosition) ? Bad : Card, 9); Lbl(cl, Keys.ShopClose, Keys.ShopClose.Length < 13 ? 15 : 11, Color.white, TextAnchor.MiddleCenter); if (GUI.Button(cl, GUIContent.none, GUIStyle.none)) { G.shopOpen = false; return; }
 
         float gap = 16, inner = pw - pad * 2 - gap * 2, cw = inner * .29f, uw = inner * .42f, top = y + 66;
         Ladder(new Rect(x + pad, top, cw, 0), Cat.Melee, "Melee", "1", G.MeleeLevel(me), G.Melee.Length, me);

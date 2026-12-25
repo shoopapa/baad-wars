@@ -1,4 +1,4 @@
-// The emote wheels (hold T, drag, let go) and the lobby's overlay.
+// The emote wheels (hold the emote key, drag, let go) and the lobby's overlay.
 using System.Collections.Generic; using System.Linq;
 using UnityEngine;
 
@@ -12,18 +12,19 @@ public partial class UI {
     void EmoteUpdate() {
         bool lobby = ((G.phase == Phase.Lobby || G.phase == Phase.Menu) && !dressing) || Party; if (!yard) yard = Barnyard.Create(transform); yard.Show(lobby); Emotes.Tick();
         if (WheelOpen && (!CanEmote || dressing)) WheelOpen = false;
-        if (!WheelOpen) { if (CanEmote && !dressing && Input.GetKeyDown(KeyCode.T)) OpenWheel(false); else return; }
+        if (!WheelOpen) { if (CanEmote && !dressing && Keys.Down(Act.Emotes)) OpenWheel(false); else return; }
         // pictures: you, in your outfit, mid-move. One a frame
         string key = MySkin + T(G.Me); if (posesFor != key) { foreach (var r in poses.Values) if (r) { r.Release(); Destroy(r); } poses.Clear(); posesFor = key; }
         for (int n = 0; n < Emotes.Count; n++) { int i = (wheel * 6 + n) % Emotes.Count; if (poses.TryGetValue(i, out var r) && Ok(r)) continue; var e = Emotes.Get(i); poses[i] = Snap(mine, G.TeamColors[T(G.Me)], new Vector3(0, 1.05f, 0), 1.2f, 20, 150, d => { e.pose(d, e.snap); Bounds b = default; foreach (var q in d.vis.GetComponentsInChildren<Renderer>()) if (b.size == Vector3.zero) b = q.bounds; else b.Encapsulate(q.bounds); float off = b.center.y + 950 - 1.05f; if (Mathf.Abs(off) > .35f) d.vis.position -= Vector3.up * off; }); /* some jump right out of the picture */ break; }
 
-        if (Input.mouseScrollDelta.y != 0) Flip(Input.mouseScrollDelta.y < 0 ? 1 : -1); if (Input.GetKeyDown(KeyCode.Q)) Flip(-1); if (Input.GetKeyDown(KeyCode.E)) Flip(1);
-        if (Cursor.lockState == CursorLockMode.Locked) drag = Vector2.ClampMagnitude(drag + new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 14, 150);
-        else { float k = Screen.height / H; drag = new Vector2(Input.mousePosition.x - Screen.width / 2f, Input.mousePosition.y - Screen.height / 2f) / k; }
+        bool Tap(KeyCode k) => Keys.Tap(k) && !Keys.Has(Act.Emotes, k); if (Keys.Tap(Keys.WheelDown)) Flip(1); if (Keys.Tap(Keys.WheelUp)) Flip(-1); if (Tap(KeyCode.Q)) Flip(-1); if (Tap(KeyCode.E)) Flip(1); // not the key that's holding the wheel open
+        if (Keys.Grabbed) drag = Vector2.ClampMagnitude(drag + Keys.Look * 14, 150);
+        else { float k = Screen.height / H; drag = (Keys.Pointer - new Vector2(Screen.width, Screen.height) / 2) / k; }
         int was = pick; pick = drag.magnitude < 45 ? -1 : Mathf.FloorToInt(Mathf.Repeat(Mathf.Atan2(drag.x, drag.y) * Mathf.Rad2Deg + 30, 360) / 60); if (pick != was && pick >= 0) Sfx.Play2D("hover");
-        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1)) { WheelOpen = false; return; }
-        if (wheelClick ? Input.GetMouseButtonDown(0) : Input.GetKeyUp(KeyCode.T) || Input.GetMouseButtonDown(0)) { WheelOpen = false; if (pick >= 0) Emotes.Play(wheel * 6 + pick); }
+        if (Keys.Tap(KeyCode.Escape) || (wheelClick ? Keys.Tap(KeyCode.Mouse1) : Tap(KeyCode.Mouse1))) { CloseWheel(); return; }
+        if (wheelClick ? Keys.Tap(KeyCode.Mouse0) : Keys.Up(Act.Emotes) || Tap(KeyCode.Mouse0)) { CloseWheel(); if (pick >= 0) Emotes.Play(wheel * 6 + pick); }
     }
+    void CloseWheel() { WheelOpen = false; Keys.Spend(Act.Emotes); if (Keys.Pressed(KeyCode.Mouse0)) Keys.Spend(KeyCode.Mouse0); if (Keys.Pressed(KeyCode.Mouse1)) Keys.Spend(KeyCode.Mouse1); } // that click was for the wheel
     void Flip(int d) { wheel = (wheel + d + Emotes.Wheels.Length) % Emotes.Wheels.Length; Sfx.Play2D("swish"); }
     void DrawWheel() {
         if (!WheelOpen || Event.current.type != EventType.Repaint) return; float cx = W / 2, cy = H / 2; Fill(new Rect(0, 0, W, H), new Color(.05f, .03f, .1f, .72f)); var list = Emotes.Wheels[wheel];
@@ -31,9 +32,9 @@ public partial class UI {
             float a = i * 60 * Mathf.Deg2Rad; bool on = i == pick; float s = on ? 152 : 130; var c = new Vector2(cx + Mathf.Sin(a) * 205, cy - Mathf.Cos(a) * 205); var r = new Rect(c.x - s / 2, c.y - s / 2, s, s);
             Round(new Rect(r.x - 4, r.y - 4, s + 8, s + 8), on ? Color.yellow : Dark, s); Round(r, on ? Pink : Panel, s); if (poses.TryGetValue(wheel * 6 + i, out var t) && Ok(t)) Img(new Rect(r.x + 10, r.y + 4, s - 20, s - 20), t, Color.white, ScaleMode.ScaleToFit); Txt(new Rect(r.x - 20, r.yMax - 32, s + 40, 26), list[i].name, on ? 19 : 16, on ? Color.yellow : Color.white);
         }
-        Round(new Rect(cx - 72, cy - 72, 144, 144), Dark, 144); Round(new Rect(cx - 67, cy - 67, 134, 134), Panel, 134); Txt(new Rect(cx - 70, cy - 32, 140, 30), Emotes.WheelNames[wheel], 19, Color.yellow); Txt(new Rect(cx - 62, cy - 2, 124, 34), "scroll or Q / E\nfor more", 12, Cream);
+        Round(new Rect(cx - 72, cy - 72, 144, 144), Dark, 144); Round(new Rect(cx - 67, cy - 67, 134, 134), Panel, 134); Txt(new Rect(cx - 70, cy - 32, 140, 30), Emotes.WheelNames[wheel], 19, Color.yellow); Txt(new Rect(cx - 62, cy - 2, 124, 34), Keys.EmotePages, 12, Cream);
         for (int i = 0; i < Emotes.Wheels.Length; i++) Round(new Rect(cx - Emotes.Wheels.Length * 9 + i * 18 + 4, cy + 38, 10, 10), i == wheel ? Pink : Grey, 10);
-        Txt(new Rect(0, H - 50, W, 30), wheelClick ? "Click one. Right click to close" : "Drag to one and let go of T", 18, Color.white);
+        Txt(new Rect(0, H - 50, W, 30), wheelClick ? "Click one. Right click to close" : Keys.EmoteDrag, 18, Color.white);
     }
 
     // ---------- lobby: the sheep are the background ----------
@@ -54,12 +55,12 @@ public partial class UI {
             var r = new Rect(x0, 60 + i * 76, L, 68); bool sel = G.mapIndex == i; if (sel) Fill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Color.yellow); Box(r, MapCols[i % MapCols.Length]);
             Txt(new Rect(r.x + 6, r.y + 5, L - 12, 24), G.MapNames[i], 17, Color.white); Txt(new Rect(r.x + 6, r.y + 27, L - 12, 18), MapBlurbs[i % MapBlurbs.Length], 12, Cream); Txt(new Rect(r.x + 6, r.y + 45, L - 12, 18), G.MapTeams[i] + " TEAMS", 12, Color.yellow); if (Net.isHost && GUI.Button(r, GUIContent.none, GUIStyle.none)) Net.ToServer(Msg.PickMap, i);
         }
-        var c = new Rect(x0, 372, L, 246); Box(c, Panel); Txt(new Rect(c.x, c.y + 6, L, 24), "HOW TO BAA", 17, Color.yellow); Txt(new Rect(c.x + 14, c.y + 34, L - 22, 210), "WASD run, Space jump\nLeft click shoot, bonk, build\nRight click or Q grapple\n(or scope, with a Sniper)\nR reload\n1 bat, 2 gun, 3-7 items\nB shop, T emotes\nTab scores, Esc menu\n\nBreak beds. Protect yours.", 14, Color.white, TextAnchor.UpperLeft);
+        var c = new Rect(x0, 372, L, 246); Box(c, Panel); Txt(new Rect(c.x, c.y + 6, L, 24), "HOW TO BAA", 17, Color.yellow); Txt(new Rect(c.x + 14, c.y + 34, L - 22, 210), Keys.HowTo, Keys.HowTo.Length < 210 ? 14 : 12, Color.white, TextAnchor.UpperLeft);
         // bottom: buttons
         float cx = W / 2, bx = Mathf.Max(cx - 265, 16), count = G.startAt - Time.time; bool going = G.startAt > 0;
         if (Net.isHost) { if (Btn(new Rect(bx, 640, 300, 64), going ? "WAIT, STOP" : "START THE VIOLENCE", going ? Bad : Go, 22)) Net.ToServer(Msg.Start, false); } else { Box(new Rect(bx, 640, 300, 64), Panel); Txt(new Rect(bx, 640, 300, 64), going ? "HERE WE GO" : "Waiting for the host", 19, Cream); }
         if (Btn(new Rect(bx + 310, 640, 110, 64), "OUTFITS", new Color(.6f, .4f, .9f), 17)) { OpenWardrobe(); return; }
-        if (Btn(new Rect(bx + 430, 640, 100, 64), "EMOTE\n(hold T)", new Color(.95f, .6f, .2f), 16)) OpenWheel(true);
+        if (Btn(new Rect(bx + 430, 640, 100, 64), Keys.EmoteButton, new Color(.95f, .6f, .2f), 16)) OpenWheel(true);
         if (Btn(new Rect(W - 212, 664, 90, 40), "MENU", Lilac, 17)) OpenPause(); if (Btn(new Rect(W - 116, 664, 100, 40), "LEAVE", Bad, 17)) { AskLeave(); return; }
         RulesStrip(cx, L); Txt(new Rect(0, 544, W, 26), Net.status, 16, Color.yellow); if (going) { Title(210, count > .5f ? Mathf.CeilToInt(count - .5f).ToString() : "BAA!", 150, Color.yellow); }
     }

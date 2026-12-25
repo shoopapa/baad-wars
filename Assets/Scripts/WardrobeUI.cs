@@ -36,7 +36,7 @@ public partial class UI {
 
     void BoothUpdate() { // called every frame
         if (dressing && G.phase != Phase.Menu && G.phase != Phase.Lobby) CloseWardrobe();
-        if (dressing && Input.GetKeyDown(KeyCode.Escape)) CloseWardrobe();
+        if (dressing && Keys.Tap(KeyCode.Escape)) CloseWardrobe();
         bool show = dressing; if (PlayerCtl.I && PlayerCtl.I.cam) { var c = PlayerCtl.I.cam; if (show && c.cullingMask != 0) { worldMask = c.cullingMask; c.cullingMask = 0; } else if (!show && c.cullingMask == 0) c.cullingMask = worldMask; } // the wardrobe covers the whole screen, no need to draw the world behind it
         if (stage && stage.gameObject.activeSelf != show) stage.gameObject.SetActive(show);
         if (G.phase == Phase.Playing && PlayerCtl.I && PlayerCtl.I.watching is PlayerInfo w && !Face(w.skin, T(w))) { if (faces.Count > 40) { foreach (var f in faces.Values) if (f) { f.Release(); Destroy(f); } faces.Clear(); } faces[(w.skin ?? Skin.None, T(w))] = Snap(w.skin, G.TeamColors[T(w)], new Vector3(0, 1.55f, 0), .55f, 16, 96); }
