@@ -106,6 +106,21 @@ These are the keys you start with. Change any of them under **CONTROLS**, from t
 - Out of the match? You watch through a teammate's eyes. Click to switch.
 - Three maps for 4 teams, plus Ewe Vs Ewe for Red against Blue.
 
+## Baad Royale
+
+**PLAY > BAAD ROYALE**: no beds, no shop, no building. Everybody glides down into one medieval valley with a bat, and the last flock standing wins. Play it solo, in duos or in squads of four, up to 24 sheep. Bots fill the empty places. Hosting and joining work the same as above.
+
+- **Loot for about three minutes.** Guns lie around, chests have better ones, and supply drops come down with the best. You carry two guns. Walk over things to take them, press E (or B) to open a chest or swap a gun.
+- **The Wolf Fog closes in.** The first circle is sized for the number of sheep, so small games start small. The fog bites your health straight through your shield, harder every time.
+- **Shield** soaks up damage before your health. A Mini Shield gives 25 up to half full, a Big Shield gives 50. **Bandages** heal health. Hold the fire button to use them: you're slow while you do.
+- **Helmets** stop headshots: a bucket takes one, a knight's helm three.
+- **New guns:** Hand Cannon (pistol), Ewezi (SMG), Battle Ram (rifle) and Shearshot (quick sniper).
+- **The grappling hook is loot.** One hard yank that leaves you flying, then 14 seconds of waiting. Falls hurt here, so plan the landing.
+- **Knocked down** in duos or squads? Crawl to a friend: they hold E for 4 seconds to get you up. When the whole flock is down, it's out.
+- **Tab** shows the big map and the scores.
+
+The host's match settings here are squad size, number of sheep, bot skill, fog speed, grappling hooks, starting gear and gravity.
+
 ---
 
 ## For the people making it
@@ -138,7 +153,11 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 | `Emotes.cs`, `EmoteUI.cs` | emotes and their wheels |
 | `MainMenuUI.cs`, `MenuUI.cs`, `ShopUI.cs`, `EndUI.cs`, `Lobby.cs` | menus, shop, win screen, barnyard lobby and podium |
 | `Keys.cs`, `KeysUI.cs` | every key, button and wheel notch, what they do and the hints that name them; the CONTROLS page. Ask `Keys.Down`, `Held` or `Up` for an action, never `Input` |
-| `Campaign.cs` | the second mode, not built yet; the file says how to add levels |
+| `Royale.cs` | Baad Royale: all its balance numbers, loot odds, the fog, knocking down, chests and supply drops. Match settings are in `MatchRules.cs`, gun numbers in `Core.cs` |
+| `RoyalePlayer.cs`, `RoyaleBots.cs`, `RoyaleUI.cs` | gliding, falling, two gun slots and healing; the bots' looting, fighting and way finding; its HUD, maps and lobby |
+| `RoyaleMap*.cs`, `RoyaleModels.cs` | the valley with its places and their stories; its loot, chests, hats and poses |
+| `RoyaleTest.cs`, `RoyaleModelsTest.cs` | its tests, see below |
+| `Campaign.cs` | the campaign, not built yet; the file says how to add levels |
 | `WebHost.cs`, `Web.cs`, `Web.jslib` | friends in a browser: the little website in the host's game, and the game's side of it in the browser |
 | `Net.cs`, `Sync.cs`, `Updates.cs` | playing over the network, where everybody is (30 times a second, smoothed), looking for updates here |
 | `CrouchTest.cs` | `-testcrouch dir` and `-testcrouchnet dir`: tunnels, blocks overhead, poses and hits, with real copies of the game |
@@ -152,6 +171,12 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 - `-autolobby -testskill 4` lets bots of each skill fight the next one up, 4 matches each, then plays whole matches with odd settings. With `-batchmode -nographics` it runs without a window, much faster than real time.
 
 **Testing joining:** start one copy with `-autolobby -testjoin dir` and a second with `-testjoiner dir`. It checks that people get in from the lobby and never during a match or on the end screen. Other tests that need a friend in the match: `-autolobby -autostart 1` starts it once one is in.
+
+**Testing Baad Royale:**
+- `-autoroyale squad=2,flock=2 -testroyale dir` checks every rule one by one, then that a normal match still works.
+- `-autoroyale "" -speed 4 -testroyale full` lets bots play three whole rounds and reports how long they took, who got stuck and how smoothly it ran.
+- Over the network: `-royalelobby squad=1,flock=2 -autostart 1 -testroyalenet host` and `-autojoin 127.0.0.1 -testroyalenet friend`. Their lines should agree.
+- `-testrmap dir` and `-testrmodels dir` photograph and check the map and the models.
 
 **Keeping it fast:**
 - Models are built from many small shapes. `Batch.Weld` turns things that never move into one mesh, `Batch.Kit` does it for a model that exists many times, `Batch.Joint` for a moving limb. Put the `Own` marker on anything that moves or disappears by itself, or it gets welded to the ground.

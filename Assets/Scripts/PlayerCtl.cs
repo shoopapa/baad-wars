@@ -413,8 +413,11 @@ public partial class PlayerCtl : MonoBehaviour {
         var pos = new Vector3(.26f, -.26f, .48f);
         pos += new Vector3(Mathf.Sin(bobT) * .014f * sp - sway.x * .006f, -Mathf.Abs(Mathf.Cos(bobT)) * .016f * sp - sway.y * .006f, 0);
         pos += new Vector3(-sw * .12f - dipR * .05f, -dipR * .015f - eq * .3f + ch * .08f - dip * .15f, -vmKick * .07f + sw * .2f - ch * .12f);
+        float us = who == G.Me && useAt >= 0 ? Time.time - useAt : who != G.Me && who != null && who.usingItem ? .5f : -1, ub = us < 0 ? 0 : Mathf.SmoothStep(0, 1, us / .3f); bool wrap = item == Item.Bandage; // potions tip up to your mouth in gulps, bandages go round and round
+        if (ub > 0) pos = Vector3.Lerp(pos, wrap ? new Vector3(.1f + Mathf.Cos(Time.time * 9) * .05f, -.2f + Mathf.Sin(Time.time * 9) * .05f, .44f) : new Vector3(.06f, -.15f + Mathf.Sin(Time.time * 11) * .012f, .36f), ub);
         vmRoot.localPosition = pos;
         vmRoot.localRotation = Quaternion.Euler(-vmKick * 7 - dipR * 22 + eq * 40 + sw * 65 - ch * 25 + sway.y, sway.x - sw * 25 - dipR * 24, -dipR * 26 - sway.x * 1.5f);
+        if (ub > 0) vmRoot.localRotation *= Quaternion.Euler(wrap ? 0 : -58 * ub, 0, wrap ? Time.time * 200 * ub % 360 : 12 * ub);
         if (rig) { bool mine = who == G.Me; rig.Tick(mine && reloading ? reloadFrac : -1, mine && mags[(int)item] <= 0, mine ? rb.linearVelocity : Vector3.zero, !scoped); }
     }
 }

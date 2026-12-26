@@ -35,7 +35,7 @@ public class PlayerInfo {
     public Avatar3D avatar;                // body in the world; null for the local player
     public readonly Track net = new Track(); // the way they went lately, as told over the network. Empty for whoever this machine moves itself
     public bool Invuln => Time.time < invulnUntil;
-    public Vector3 Chest => pos + Vector3.up * (crouch ? .55f : 1.1f); // where to aim at them
+    public Vector3 Chest => pos + Vector3.up * (knocked ? .35f : crouch ? .55f : 1.1f); // where to aim at them
 }
 public class TeamInfo { public bool playing = true; public bool bed = true; public int bedHp = 100; public int sharp, armor, forge, boots, wool; } // playing: false for a team with nobody in it, when bots are off. Then upgrade levels
 
