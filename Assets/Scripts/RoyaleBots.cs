@@ -44,7 +44,7 @@ public partial class Bots {
     }
 
     // ---------- what now ----------
-    static bool Armed(PlayerInfo p) => Royale.Guns(p) > 0; static float Power(Item i) => i == Item.Pistol ? 1 : i == Item.Sniper ? 4 : 1.5f + Royale.Rarity(i) * .6f;
+    static bool Armed(PlayerInfo p) => Royale.Guns(p) > 0; static float Power(Item i) => i == Item.Pistol ? 1 : 1.5f + Royale.Rarity(i) * .6f;
     bool Safe(Vector3 at, float room = 4) => Flat(at - (Royale.Closing || Time.time > Royale.from - 18 ? Royale.c1 : Royale.c0)).magnitude < Mathf.Max(1.5f, (Royale.Closing || Time.time > Royale.from - 18 ? Royale.r1 : Royale.r0) - room);
     void Decide(PlayerInfo p, Brain b, Plan q) {
         float now = Time.time; bool foe = b.foe != null; float near = foe ? (b.foe.pos - p.pos).magnitude : 99;

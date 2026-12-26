@@ -181,7 +181,7 @@ public static partial class RoyaleMap {
 
     // ---------- all of it ----------
     public static MapInfo Build(Transform to, bool skyOnly) {
-        root = to; idle = null; rng = new System.Random(94); info = new MapInfo { name = G.MapNames[G.ROYALE_MAP], root = root, voidY = -40, gravity = -22, radius = 127, sky = C(.6f, .82f, .97f), height = Height, spawn = new[] { Vector3.zero }, bed = new Vector3[0], shop = new Vector3[0], gen = new Vector3[0] };
+        root = to; rng = new System.Random(94); info = new MapInfo { name = G.MapNames[G.ROYALE_MAP], root = root, voidY = -40, gravity = -22, radius = 127, sky = C(.6f, .82f, .97f), height = Height, spawn = new[] { Vector3.zero }, bed = new Vector3[0], shop = new Vector3[0], gen = new Vector3[0] };
         SheepMob.floorY = info.voidY; Sky(); if (skyOnly) { info.height = (x, z) => 0; return info; }
         life = root.gameObject.AddComponent<RoyaleLife>(); taken.Clear(); ghost = false; Land(); Water(); info.spawn[0] = V(0, Height(0, 0), 0);
         foreach (var p in At) info.areas.Add(new Area { name = p.name, tagline = p.tag, pos = V(p.x, p.y, p.z), radius = p.r });

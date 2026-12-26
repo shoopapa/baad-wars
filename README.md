@@ -110,7 +110,7 @@ These are the keys you start with. Change any of them under **CONTROLS**, from t
 
 **PLAY > BAAD ROYALE**: no beds, no shop, no building. Everybody glides down into one medieval valley with a bat, and the last flock standing wins. Play it solo, in duos or in squads of four, up to 24 sheep. Bots fill the empty places. Hosting and joining work the same as above.
 
-- **Loot for about three minutes.** Guns lie around, chests have better ones, and supply drops come down with the best. You carry two guns. Walk over things to take them, press E (or B) to open a chest or swap a gun.
+- **Loot for about three minutes.** Guns lie around, chests have better ones, and supply drops come down with a sniper. The colour says how rare it is: grey, green, blue, purple (rifles, 10 a match) and gold (snipers, 5 a match). You carry two guns. Walk over things to take them, press E (or B) to open a chest or swap a gun.
 - **The Wolf Fog closes in.** The first circle is sized for the number of sheep, so small games start small. The fog bites your health straight through your shield, harder every time.
 - **Shield** soaks up damage before your health. A Mini Shield gives 25 up to half full, a Big Shield gives 50. **Bandages** heal health. Hold the fire button to use them: you're slow while you do.
 - **Helmets** stop headshots: a bucket takes one, a knight's helm three.

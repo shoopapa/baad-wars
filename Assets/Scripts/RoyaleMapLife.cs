@@ -1,5 +1,5 @@
 // The battle royale map, alive: one script turns, swings, waves and flaps everything, and lets go of whatever is far away.
-// The locals are sheep like the players, but in natural wool and medieval rags. Looks only: you can't bump into them, and they won't take sides.
+// No sheep in here, on purpose: whatever looks like somebody in a battle royale has to be somebody.
 using System; using System.Collections.Generic;
 using UnityEngine; using UnityEngine.Rendering;
 
@@ -51,29 +51,4 @@ public static partial class RoyaleMap {
         if (!mist) mist = G.FadeMat(new Color(.95f, .95f, 1, .5f)); float off = F(0, 1); for (int i = 0; i < 3; i++) { int k = i; var t = Mover(p, default, () => Ball(Vector3.zero, Vector3.one, White), (o, x) => { float u = Mathf.Repeat(x * speed + off + k / 3f, 1); o.localPosition = p + V(u * u * 1.8f, u * 4.2f, u * .6f) * size; o.localScale = Vector3.one * (Mathf.Sin(Mathf.Pow(u, .6f) * Mathf.PI) * 1.1f * size + .01f); }, 100, 130, false); foreach (var r in t.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = mist; }
     }
     static void Flame(Vector3 p, float s) { float off = F(0, 9); Mover(p, default, () => { Drum(V(0, 0, 0), .55f, .95f, Fire, false, 0, 5, default, .45f); Drum(V(.12f, 0, .08f), .32f, .6f, Glow, false, 0, 5, default, .6f); Drum(V(-.17f, 0, -.05f), .3f, .55f, C(1f, .4f, .1f), false, 0, 5, default, .8f); }, (t, x) => { t.localScale = V(1 + .1f * Mathf.Sin(x * 11 + off), 1 + .22f * Mathf.Sin(x * 9 + off) + .1f * Mathf.Sin(x * 23), 1) * s; t.localEulerAngles = V(4 * Mathf.Sin(x * 6 + off), x * 40, 4 * Mathf.Sin(x * 5)); }, 60, 110, false); }
-
-    // ---------- the locals ----------
-    static readonly Color Cream = C(.95f, .91f, .82f), Ash = C(.72f, .7f, .73f), Bran = C(.66f, .5f, .38f), Coal = C(.34f, .3f, .34f);
-    static Transform idle; class Cast { public Transform wob, head, armL, armR, legL, legR; public float seed; }
-    static void Aim(Transform arm, float x, float y, float z) => arm.localRotation = Quaternion.FromToRotation(Vector3.down, V(x, y, z)); // which way a hoof points, seen from the sheep
-    /// look: "Hat=Viking,Top=Bathrobe:3" from the wardrobe. dress adds what the wardrobe doesn't have. moves: which parts act really moves: l and r arms, h head. The body always can. The rest is frozen as act(0.3) leaves it, and drawn in one go
-    static Transform Local(Vector3 p, float yaw, Color wool, string look, Action<Cast> dress, Action<Cast, float> act, string moves = "") {
-        var up = g; bool was = ghost; ghost = true; var o = Models.Root("Local", g).transform; o.gameObject.AddComponent<Own>(); o.localPosition = p; o.localEulerAngles = V(0, yaw, 0); Transform Pivot(Transform a, string n, Vector3 at) { var t = Models.Root(n, a).transform; t.localPosition = at; return t; }
-        var c = new Cast { wob = Pivot(o, "Body", default), seed = F(0, 20) }; var w = c.wob; Color d = Color.Lerp(wool, Color.black, .5f), pale = Color.Lerp(wool, Color.white, .5f), face = Color.Lerp(wool, C(.3f, .24f, .26f), .25f);
-        c.head = Pivot(w, "Head", V(0, 1.46f, 0)); c.armL = Pivot(w, "AL", V(-.36f, 1.02f, 0)); c.armR = Pivot(w, "AR", V(.36f, 1.02f, 0)); c.legL = Pivot(w, "L", V(-.17f, .35f, 0)); c.legR = Pivot(w, "R", V(.17f, .35f, 0));
-        Models.Ball(w, V(0, .8f, 0), V(.8f, 1.15f, .72f), wool); Models.Ball(w, V(0, .7f, .12f), V(.58f, .75f, .55f), pale); foreach (var l in new[] { c.legL, c.legR }) { g = l; Drum(V(0, -.28f, 0), .15f, .3f, d, false, 1, 6); Models.Ball(l, V(0, -.28f, .07f), V(.23f, .14f, .38f), d); } foreach (var l in new[] { c.armL, c.armR }) { Models.Ball(l, V(0, -.24f, 0), V(.17f, .6f, .17f), wool); Models.Ball(l, V(0, -.52f, 0), Vector3.one * .2f, d); }
-        Models.Ball(c.head, Vector3.zero, V(.7f, .68f, .66f), face, false, V(0, 0, 6)); Models.Ball(c.head, V(0, .25f, -.08f), V(.55f, .34f, .5f), pale); foreach (int s in new[] { -1, 1 }) Models.Ball(c.head, V(s * .4f, .04f, -.04f), V(.34f, .13f, .2f), d, false, V(0, 0, -s * 22)); Models.Eyes(c.head, V(0, .07f, .24f), .16f, .34f, .25f); G.Prim(PrimitiveType.Cube, c.head, V(.03f, -.16f, .29f), V(.18f, .05f, .06f), Color.black, false, V(0, 0, 10));
-        if (look != null) { var hat = Pivot(c.head, "Hat", V(.05f, .3f, -.02f)); hat.localEulerAngles = V(-6, 0, -14); foreach (var bit in look.Split(',')) { var a = bit.Split('=', ':'); int slot = (int)(Slot)Enum.Parse(typeof(Slot), a[0]); var k = new Dress { wob = w, head = c.head, hat = hat, armL = c.armL, armR = c.armR, legL = c.legL, legR = c.legR, col = a.Length > 2 ? int.Parse(a[2]) : 0 }; var item = Array.Find(Skin.Wear[slot], x => x.name == a[1]); if (item == null) Debug.LogError("TEST FAIL no such garment " + a[1]); else item.build(k); } }
-        g = w; dress?.Invoke(c); act?.Invoke(c, .3f); var free = new List<Transform>(); if (moves.Contains("l")) free.Add(c.armL); if (moves.Contains("r")) free.Add(c.armR); if (moves.Contains("h")) free.Add(c.head);
-        foreach (var t in free) Batch.Joint(t, o); Batch.Joint(w, o, free.ToArray()); foreach (var t in free) foreach (var r in t.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
-        if (!idle) { idle = Models.Root("Idle", root).transform; } Transform Or(Transform t) => t ? t : idle; c.head = Or(c.head); c.armL = Or(c.armL); c.armR = Or(c.armR); c.legL = Or(c.legL); c.legR = Or(c.legR); // frozen parts are gone now. Whatever still wants to move one moves this instead
-        g = up; ghost = was; var cast = c; life.Add(o, act == null ? null : (Action<float>)(x => act(cast, x + cast.seed)), 60, 70); return o;
-    }
-    static void Held(Transform by, Action build) { var up = g; g = by; build(); g = up; }
-    static void Robe(Cast c, Color a, Color b, bool hood = false) { Held(c.wob, () => { Drum(V(0, .1f, 0), 1.08f, 1.08f, a, false, .72f, 9); Drum(V(0, .52f, 0), .99f, .09f, b, false, .97f, 9); if (hood) Ball(V(0, 1.2f, -.12f), V(.8f, .32f, .74f), a); }); foreach (var l in new[] { c.armL, c.armR }) Held(l, () => Drum(V(0, -.44f, 0), .3f, .46f, a, false, .7f, 6)); if (hood) Held(c.head, () => { Ball(V(0, .1f, -.12f), V(.86f, .84f, .74f), a); }); }
-    static void Tabard(Cast c, Color a, Color b) => Held(c.wob, () => { foreach (int s in new[] { -1, 1 }) { Bit(V(0, .34f, s * .4f), V(.56f, .82f, .06f), a, V(-s * 4, 0, 0)); Bit(V(s * .14f, .34f, .44f), V(.28f, .4f, .03f), s < 0 ? b : a); Bit(V(-s * .14f, .74f, .44f), V(.28f, .4f, .03f), s < 0 ? b : a); } Drum(V(0, .56f, 0), .92f, .1f, WoodD, false, 1, 8); });
-    static void Kettle(Cast c, Color a) => Held(c.head, () => { Drum(V(0, .14f, -.02f), .98f, .06f, a, false, .9f, 9, V(-5, 0, 4)); Drum(V(0, .18f, -.02f), .72f, .3f, a, false, .45f, 9, V(-5, 0, 4)); });
-    static void Straw(Cast c) => Held(c.head, () => { Drum(V(0, .2f, -.02f), 1.15f, .06f, Hay, false, .8f, 9, V(-6, 0, 5)); Drum(V(.01f, .24f, -.03f), .6f, .26f, Hay, false, .75f, 9, V(-6, 0, 5)); Drum(V(.01f, .25f, -.03f), .63f, .07f, Red, false, 1, 9, V(-6, 0, 5)); });
-    static void Spear(Cast c, bool right = true) => Held(right ? c.armR : c.armL, () => { Log(V(0, -.52f, -.95f), V(0, -.52f, 1.3f), .06f, Wood); Log(V(0, -.52f, 1.3f), V(0, -.52f, 1.65f), .15f, Steel, false, 0); });
-    static readonly Action<Cast, float> Breathe = (c, t) => { c.wob.localScale = V(1, 1 + .018f * Mathf.Sin(t * 2.2f), 1); };
 }

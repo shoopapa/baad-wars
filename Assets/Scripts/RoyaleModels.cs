@@ -4,6 +4,18 @@ using System.Collections.Generic;
 using UnityEngine;
 
 public static class RoyaleModels {
+    static Mesh haze; static readonly Dictionary<Color, Material> hazes = new Dictionary<Color, Material>();
+    /// Coloured mist on the ground, thick in the middle and gone at the edge
+    public static Transform Haze(Transform parent, Color c, float size) {
+        if (!haze) {
+            const int N = 24, R = 7; var v = new List<Vector3>(); var col = new List<Color>(); var tri = new List<int>(); foreach (var (y, r, a) in new[] { (.03f, 1f, .7f), (.1f, .88f, .24f), (.17f, .74f, .2f), (.25f, .58f, .15f) }) { // a few sheets over each other look like mist from the side too
+                int b = v.Count; for (int k = 0; k <= R; k++) for (int i = 0; i < N; i++) { float u = k / (float)R, q = i * 6.2832f / N; v.Add(new Vector3(Mathf.Cos(q) * u * r, y, Mathf.Sin(q) * u * r)); col.Add(new Color(1, 1, 1, a * Mathf.Pow(1 - u * u, 2))); }
+                for (int k = 0; k < R; k++) for (int i = 0; i < N; i++) { int j = (i + 1) % N, o = b + k * N; tri.AddRange(new[] { o + i, o + j, o + N + i, o + j, o + N + j, o + N + i }); } }
+            haze = new Mesh { name = "Haze" }; haze.SetVertices(v); haze.SetColors(col); haze.SetTriangles(tri, 0); haze.RecalculateBounds();
+        }
+        if (!hazes.TryGetValue(c, out var m) || !m) hazes[c] = m = new Material(Shader.Find("Sprites/Default")) { color = c }; // the one shader every copy of the game has that can fade within one shape
+        var g = Models.Root("Haze", parent); g.AddComponent<Own>(); g.transform.localScale = new Vector3(size, 1, size); g.AddComponent<MeshFilter>().sharedMesh = haze; var mr = g.AddComponent<MeshRenderer>(); mr.sharedMaterial = m; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false; return g.transform;
+    }
     /// A closed chest, origin on the ground, front to +Z. It glows a bit, so you'll find it
     public static GameObject Chest(Transform parent) => Models.Chest(parent);
     /// The same chest, open and empty from now on. Just built: then it was open already, and nothing moves
@@ -114,10 +126,11 @@ public static partial class Models {
         var glow = Root("Glow", t).transform; if (!Batch.Have("ChestGlow", glow)) { // laid over the dull parts, and gone once it's open
             foreach (int s in new[] { -1, 1 }) { Cube(glow, V(0, H + .001f, s * (D + .006f)), V(W * 2 + .04f, .066f, .046f), Gilt).GetComponent<MeshRenderer>().sharedMaterial = G.Mat(Gilt, .55f); Cube(glow, V(s * (W + .005f), H + .001f, 0), V(.04f, .066f, D * 2 + .05f), Gilt).GetComponent<MeshRenderer>().sharedMaterial = G.Mat(Gilt, .55f); }
             var l = Root("L", glow).transform; l.localPosition = V(0, H, -D); Lock(l, .6f, 1.22f);
-            if (!halo) halo = G.FadeMat(new Color(1f, .96f, .5f, .3f)); void Hazy(GameObject o) => o.GetComponent<MeshRenderer>().sharedMaterial = halo; foreach (float r in new[] { .85f, 1.1f, 1.35f }) Hazy(Pot(glow, Gilt, 0, 16, V2(.01f, r), V2(.05f - r * .02f, r * .96f))); // light on the grass
+            if (!halo) halo = G.FadeMat(new Color(1f, .96f, .5f, .3f)); void Hazy(GameObject o) => o.GetComponent<MeshRenderer>().sharedMaterial = halo;
             for (int i = 0; i < 9; i++) { float a = (i - 4) * 17, h = i % 2 == 0 ? 1.02f : .8f; for (int k = 0; k < 2; k++) { var q = Root("Ray", glow).transform; q.SetLocalPositionAndRotation(V(0, .1f, 0), Quaternion.Euler(0, k * 90 + 20, 0) * Quaternion.Euler(0, 0, -a)); Vector3 r0 = V(-.02f, 0, 0), r1 = V(.02f, 0, 0), r2 = V(.1f, h, 0), r3 = V(-.1f, h, 0); Hazy(Facets(q, "Ray", Gilt, 0, new List<Vector3> { r0, r3, r2, r0, r2, r1 }, true)); } } // and a bit of a halo
             foreach (int s in new[] { -1, 1 }) { var arc = new Vector4[7]; for (int i = 0; i < 7; i++) { float a = Mathf.PI * i / 6; arc[i] = P(-Mathf.Cos(a) * D * 1.09f, H + .02f + Mathf.Sin(a) * .325f, .022f, .024f); } var r = Bar(glow, Gilt, 0, arc); r.transform.localPosition = V(s * (W - .008f), 0, 0); r.GetComponent<MeshRenderer>().sharedMaterial = G.Mat(Gilt, .55f); }
             Batch.Kit("ChestGlow", glow); }
+        RoyaleModels.Haze(glow, new Color(1, .85f, .3f), 1.5f); // light on the grass
         foreach (var r in glow.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         var c = g.AddComponent<ChestLid>(); c.lid = lid; c.glow = glow.gameObject; c.enabled = false; return g;
     }

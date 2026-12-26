@@ -12,15 +12,16 @@ public static class Royale {
     public const int DOWN_HP = 60, UP_HP = 30, BUCKET = 1, HELM = 3;  // helmets: how many headshots they take
     public const float HELMET_CAP = 60, SNIPER = .85f;                // a stopped headshot never does more than this; snipers don't kill from full health with one body shot
     public static readonly (float wait, float shrink, float size, float hurt)[] Stages = { (100, 40, .6f, 1), (40, 30, .33f, 2), (30, 25, .15f, 4), (20, 20, .05f, 7), (10, 20, 0, 10) }; // size: share of the first circle. hurt: health a second outside
-    static readonly float[] Crates = { 115, 205 };                    // when supply drops come
+    static readonly float[] Crates = { 115, 205 }; public static int Drops => Crates.Length; // when supply drops come, each with a sniper
     /// How big the first circle is. Small matches start with most of the valley already gone, so there's always a fight about three minutes in.
     public static float StartRadius(int sheep) => Mathf.Clamp(26.5f * Mathf.Sqrt(sheep), 55, 125);
 
     public static readonly Color[] RareColors = { new Color(.72f, .74f, .78f), new Color(.35f, .85f, .35f), new Color(.3f, .6f, 1f), new Color(.75f, .4f, 1f), new Color(1f, .72f, .15f) };
     public static readonly string[] RareNames = { "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY" };
+    /// Purple guns are rifles, gold guns are snipers, so the glow tells you what it is
     public static int Rarity(Item i) { switch (i) {
-        case Item.Smg: case Item.Shotgun: case Item.Cannon: case Item.Mini: case Item.Bucket: return 1; case Item.Ewezi: case Item.Rifle: case Item.Big: case Item.Pearl: return 2;
-        case Item.Ram: case Item.Shears: case Item.Helm: case Item.Grapple: case Item.SheepBomb: return 3; case Item.Sniper: return 4; default: return 0; } }
+        case Item.Smg: case Item.Shotgun: case Item.Mini: case Item.Bucket: return 1; case Item.Cannon: case Item.Ewezi: case Item.Big: case Item.Pearl: return 2;
+        case Item.Rifle: case Item.Ram: case Item.Helm: case Item.Grapple: case Item.SheepBomb: return 3; case Item.Shears: case Item.Sniper: return 4; default: return 0; } }
     /// The most you can carry
     public static int Cap(Item i) { switch (i) { case Item.Bandage: return 9; case Item.Mini: return 6; case Item.Big: return 2; case Item.Frag: case Item.Smoke: return 3; case Item.Pearl: case Item.SheepBomb: return 2; default: return 1; } }
     public static bool Heals(Item i) => i >= Item.Bandage && i <= Item.Big; public static bool Throws(Item i) => i >= Item.Frag && i <= Item.SheepBomb; public static bool Hat(Item i) => i == Item.Bucket || i == Item.Helm;
@@ -51,16 +52,20 @@ public static class Royale {
     public static readonly Dictionary<int, Thing> things = new Dictionary<int, Thing>(); public static readonly Dictionary<int, Box> boxes = new Dictionary<int, Box>(); const int CRATE = 1000;
     public static void Clear() { stage = -1; foreach (var t in things.Values) if (t.go) Object.Destroy(t.go); foreach (var b in boxes.Values) if (b.go) Object.Destroy(b.go); things.Clear(); boxes.Clear(); if (wall) Object.Destroy(wall.gameObject); wall = null; eyes.Clear(); }
 
-    static readonly (Item item, int count, int floor, int chest)[] GunOdds = { (Item.Pistol, 1, 22, 5), (Item.Smg, 1, 15, 14), (Item.Shotgun, 1, 14, 14), (Item.Cannon, 1, 11, 13), (Item.Ewezi, 1, 10, 13), (Item.Rifle, 1, 8, 14), (Item.Ram, 1, 4, 9), (Item.Shears, 1, 4, 9), (Item.Sniper, 1, 2, 5) };
+    static readonly (Item item, int count, int floor, int chest)[] GunOdds = { (Item.Pistol, 1, 22, 5), (Item.Smg, 1, 15, 14), (Item.Shotgun, 1, 14, 14), (Item.Cannon, 1, 11, 13), (Item.Ewezi, 1, 10, 13) }; // rifles and snipers are counted out, see below
     static readonly (Item item, int count, int floor, int chest)[] ExtraOdds = { (Item.Bandage, 3, 28, 0), (Item.Mini, 2, 26, 0), (Item.Big, 1, 12, 0), (Item.Bucket, 1, 11, 24), (Item.Helm, 1, 3, 14), (Item.Frag, 2, 8, 14), (Item.Smoke, 2, 5, 8), (Item.Pearl, 1, 3, 10), (Item.SheepBomb, 1, 2, 10), (Item.Grapple, 1, 3, 12) };
-    static readonly (Item item, int count, int floor, int chest)[] HealOdds = { (Item.Bandage, 3, 0, 30), (Item.Mini, 3, 0, 40), (Item.Big, 1, 0, 30) }, TopOdds = { (Item.Ram, 1, 0, 30), (Item.Shears, 1, 0, 30), (Item.Sniper, 1, 0, 40) };
+    static readonly (Item item, int count, int floor, int chest)[] HealOdds = { (Item.Bandage, 3, 0, 30), (Item.Mini, 3, 0, 40), (Item.Big, 1, 0, 30) };
     static (Item, int) Pick((Item item, int count, int floor, int chest)[] odds, bool chest) {
         bool Out(Item i) => i == Item.Grapple && BattleRules.Now.Hooks != 0; int all = 0; foreach (var o in odds) if (!Out(o.item)) all += chest ? o.chest : o.floor; int r = Random.Range(0, all);
         foreach (var o in odds) if (!Out(o.item) && (r -= chest ? o.chest : o.floor) < 0) return (o.item, o.count); return (Item.Bandage, 3);
     }
     public static (Item, int) OnFloor() => Pick(Random.value < .55f ? GunOdds : ExtraOdds, false);
-    public static IEnumerable<(Item, int)> InBox(bool crate) {
-        yield return Pick(crate ? TopOdds : GunOdds, true); if (crate) { yield return (Item.Big, 2); yield return (Item.Helm, 1); } else yield return Pick(HealOdds, true); yield return Pick(ExtraOdds, true);
+    public const int SNIPERS = 5, RIFLES = 10; // in a whole match, both kinds together and supply drops included. Fewer with less than 12 sheep
+    public static int Share(int most, int sheep) => Mathf.Clamp(Mathf.CeilToInt(most * sheep / 12f), 1, most);
+    public static Item ASniper => Random.value < .5f ? Item.Shears : Item.Sniper; public static Item ARifle => Random.value < .6f ? Item.Rifle : Item.Ram;
+    /// special: the rifle or sniper that was put in this one, or Bat for whatever comes up
+    public static IEnumerable<(Item, int)> InBox(bool crate, Item special) {
+        if (crate) yield return (ASniper, 1); else if (special != Item.Bat) yield return (special, 1); else yield return Pick(GunOdds, true); if (crate) { yield return (Item.Big, 2); yield return (Item.Helm, 1); } else yield return Pick(HealOdds, true); yield return Pick(ExtraOdds, true);
     }
 
     // ---------- teams ----------
@@ -105,13 +110,14 @@ public static class Royale {
     }
     public static GameObject Show(Thing x) {
         var g = Models.Root("Loot", G.map.root); g.transform.position = x.pos; x.spin = Models.Root("Spin", g.transform).transform; var m = Models.Weapon(x.item, x.spin); foreach (var c in m.GetComponentsInChildren<Collider>()) { c.enabled = false; Object.Destroy(c); }
-        bool gun = G.Gun(x.item) != null; m.transform.localScale *= gun ? 1.5f : Throws(x.item) || x.item == Item.Grapple ? 1.2f : 1.35f; if (gun) m.transform.localPosition = Vector3.back * .35f; G.Prim(PrimitiveType.Cylinder, g.transform, Vector3.up * .04f, new Vector3(.95f, .02f, .95f), RareColors[Rarity(x.item)], false, default, .7f); g.SetActive(false); return g;
+        bool gun = G.Gun(x.item) != null; m.transform.localScale *= gun ? 1.5f : Throws(x.item) || x.item == Item.Grapple ? 1.2f : 1.35f; if (gun) m.transform.localPosition = Vector3.back * .35f; int rare = Rarity(x.item); var haze = RoyaleModels.Haze(g.transform, RareColors[rare], .8f + rare * .1f); if (Physics.Raycast(x.pos + Vector3.up * .6f, Vector3.down, out var h, 1.5f, ~(1 << 2), QueryTriggerInteraction.Ignore) && !h.rigidbody) haze.SetPositionAndRotation(h.point, Quaternion.FromToRotation(Vector3.up, h.normal)); // lies along the slope
+        g.SetActive(false); return g;
     }
 }
 
 public partial class Game {
     // ================= SERVER, battle royale =================
-    int thingId, crates; float nextTake, nextFogHurt; readonly Dictionary<int, (int who, float since)> helping = new Dictionary<int, (int, float)>(); readonly Dictionary<int, int> downBy = new Dictionary<int, int>(); readonly Dictionary<int, float> glideUntil = new Dictionary<int, float>(), usingSince = new Dictionary<int, float>();
+    readonly Dictionary<int, Item> special = new Dictionary<int, Item>(); /* which chests have a rifle or a sniper in them */ int thingId, crates; float nextTake, nextFogHurt; readonly Dictionary<int, (int who, float since)> helping = new Dictionary<int, (int, float)>(); readonly Dictionary<int, int> downBy = new Dictionary<int, int>(); readonly Dictionary<int, float> glideUntil = new Dictionary<int, float>(), usingSince = new Dictionary<int, float>();
     /// Puts everyone in a team that exists and has room. Friends end up together unless they pick otherwise.
     void FitRoyale() {
         var r = BattleRules.Next; var people = G.players.Values.Where(p => !p.bot).OrderBy(p => p.id).ToList(); if (r.SquadSize > fitted && (r.Flock > 0 || people.Count > r.SquadSize)) { people = people.OrderBy(p => p.team).ThenBy(p => p.id).ToList(); foreach (var p in people) p.team = -1; } fitted = r.SquadSize; /* bigger flocks: friends together, not against each other. Pairs stay pairs, and without bots somebody has to be the other side */ int teams = Royale.TeamsFor(r, people.Count); if (r.SquadSize > 1 && people.Count >= teams * r.SquadSize) teams = Mathf.Min(teams + 1, G.MAX_TEAMS); /* every place taken: a spare team, or nobody could swap */ if (teams != G.royaleTeams) { G.royaleTeams = teams; SendPhase(); }
@@ -121,7 +127,10 @@ public partial class Game {
     void BeginRoyale() {
         thingId = crates = 0; zoneAgain = Time.time + 6; nextTake = nextFogHurt = 0; helping.Clear(); downBy.Clear(); glideUntil.Clear(); usingSince.Clear();
         float r = Mathf.Min(Royale.StartRadius(G.players.Count), G.map.radius); var c = Random.insideUnitCircle * (G.map.radius - r); var mid = new Vector3(c.x, 0, c.y); Royale.c1 = mid; Royale.r1 = r; NextFog(0);
-        foreach (var p in G.map.loot) if (!Royale.InFog(p)) { var (item, n) = Royale.OnFloor(); Drop(item, n, p); }
+        // the good guns are dealt out like cards: snipers in chests and supply drops, rifles in chests and a few on the ground
+        special.Clear(); int people = G.players.Count, snipers = Mathf.Max(0, Royale.Share(Royale.SNIPERS, people) - Royale.Drops), rifles = Royale.Share(Royale.RIFLES, people); var shut = Royale.boxes.Keys.OrderBy(_ => Random.value).ToList(); var floor = G.map.loot.Where(p => !Royale.InFog(p)).OrderBy(_ => Random.value).ToList();
+        int lying = Mathf.Min(Mathf.Max(rifles * 2 / 5, rifles + snipers - shut.Count), floor.Count); for (int i = 0; i < shut.Count && i < snipers + rifles - lying; i++) special[shut[i]] = i < snipers ? Royale.ASniper : Royale.ARifle;
+        for (int i = 0; i < floor.Count; i++) { var (item, n) = i < lying ? (Royale.ARifle, 1) : Royale.OnFloor(); Drop(item, n, floor[i]); }
         var order = Enumerable.Range(0, G.TeamCount).OrderBy(_ => Random.value).ToList(); float turn = Random.value * 360;
         foreach (var p in G.players.Values.ToList()) {
             var away = Quaternion.Euler(0, turn + order.IndexOf(p.team) * 360f / G.TeamCount, 0) * Vector3.forward; var j = Random.insideUnitCircle * 3; var at = mid + away * r * .72f + new Vector3(j.x, 0, j.y); at.y = G.map.height(at.x, at.z) + Royale.GLIDE_HEIGHT + p.id % 4;
@@ -164,7 +173,7 @@ public partial class Game {
     }
     void StopHelp(int id) { if (helping.TryGetValue(id, out var h)) { helping.Remove(id); if (P(h.who) != null) dirty.Add(h.who); } } // tells everyone how long they really have left
     bool Helped(int id) { foreach (var h in helping.Values) if (h.who == id) return true; return false; }
-    void OpenBox(Royale.Box b) { Net.ToAll(Msg.Chest, b.id); Scatter(Royale.InBox(b.crate).ToList(), b.pos, b.crate ? 2 : 1.3f, -1, b.crate ? 0 : b.yaw, b.crate ? 360 : 110); }
+    void OpenBox(Royale.Box b) { Net.ToAll(Msg.Chest, b.id); Scatter(Royale.InBox(b.crate, special.TryGetValue(b.id, out var gun) ? gun : Item.Bat).ToList(), b.pos, b.crate ? 2 : 1.3f, -1, b.crate ? 0 : b.yaw, b.crate ? 360 : 110); }
     void Take(PlayerInfo p, Royale.Thing x, Item old) {
         int i = (int)x.item, n = 1;
         if (Royale.Wants(p, x.item)) {
@@ -212,6 +221,8 @@ public partial class Game {
     readonly List<Royale.Thing> taken = new List<Royale.Thing>(); readonly List<PlayerInfo> everyone = new List<PlayerInfo>();
     /// Who hurt them in the last few seconds, or -1
     public int HitBy(int id) => lastHit.TryGetValue(id, out var h) && Time.time - h.Item2 < 4 ? h.Item1 : -1;
+    /// Rifles (3) or snipers (4) in this match, wherever they are, before anyone opened anything
+    public int TestGuns(int rare) => special.Values.Count(i => Royale.Rarity(i) == rare) + Royale.things.Values.Count(x => G.Gun(x.item) != null && Royale.Rarity(x.item) == rare) + (rare == 4 ? Royale.Drops : 0);
     public void TestDrop(Item i, int n, Vector3 at) => Drop(i, n, at); public void TestHurt(PlayerInfo v, float dmg, PlayerInfo by, string how, bool head = false) => Damage(v, dmg, by, how, head); public void TestFog(int stage) => NextFog(stage);
 
     // ================= CLIENT, battle royale =================
