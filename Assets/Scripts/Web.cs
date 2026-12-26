@@ -7,6 +7,7 @@ public static class Web {
     public static readonly bool On = true;
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern double WebVersion();
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern int WebHosted();
+    [System.Runtime.InteropServices.DllImport("__Internal")] static extern int WebFreed();
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern string WebName();
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern void WebGo(string address, string name);
     [System.Runtime.InteropServices.DllImport("__Internal")] static extern void WebOpen();
@@ -22,6 +23,8 @@ public static class Web {
     public static bool Hosted => WebHosted() != 0;
     /// The name typed on the public page, if that's where they came from. Once.
     public static string Name => WebName();
+    /// The mouse got loose since the last time this was asked. If the game didn't do that, it was Esc, which the browser doesn't always pass on.
+    public static bool Freed => WebFreed() != 0;
     public static void Go(string address, string name) => WebGo(address, name);
     public static void Open() => WebOpen(); public static void Close() => WebClose();
     public static bool Opening => WebState() == 0; public static bool Ready => WebState() == 1; public static bool Backlog => WebWaiting() > 0;
@@ -29,7 +32,7 @@ public static class Web {
     public static void Send(byte[] b) => WebSend(b, b.Length);
 #else
     public static readonly bool On = false;
-    public static bool Hosted => false; public static string Name => ""; public static void Go(string address, string name) { }
+    public static bool Hosted => false; public static bool Freed => false; public static string Name => ""; public static void Go(string address, string name) { }
 #endif
     /// What people type or paste as a host's address -> where its website is. null: that's not an address.
     public static string Address(string s) {

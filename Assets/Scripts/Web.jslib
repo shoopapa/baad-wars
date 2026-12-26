@@ -9,6 +9,7 @@ mergeInto(LibraryManager.library, {
     var size = lengthBytesUTF8(n) + 1, p = _malloc(size); stringToUTF8(n, p, size); return p;
   },
   WebGo: function (address, name) { window.BAAD.playing = false; location.href = "http://" + UTF8ToString(address) + "/#name=" + encodeURIComponent(UTF8ToString(name)); },
+  WebFreed: function () { var f = window.BAAD.freed; window.BAAD.freed = false; return f ? 1 : 0; },
   WebOpen__deps: ["$Baad"],
   WebOpen: function () {
     if (Baad.ws) Baad.ws.close();

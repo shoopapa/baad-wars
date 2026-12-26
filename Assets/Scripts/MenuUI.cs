@@ -24,9 +24,9 @@ public partial class UI {
     }
 
     void PauseUpdate() { // runs before the shop, wheel and wardrobe look at Esc
-        if (G.phase != lastPhase) ClosePause(); if (ChooseUpdate()) return;
+        bool freed = Web.Freed && Keys.Grabbed; if (G.phase != lastPhase) ClosePause(); if (ChooseUpdate()) return;
         if (Keys.Tap(KeyCode.F10) && G.phase != Phase.Menu && !dressing) { if (Paused && leaving) { ClosePause(); Net.Leave(); return; } if (!Paused || page != "ask") AskLeave(); }
-        if (!Keys.Tap(KeyCode.Escape) || dressing) return;
+        if (!Keys.Tap(KeyCode.Escape) && !freed || dressing) return;
         if (Paused) GoBack(); else if (G.phase == Phase.Menu) MenuBack(); else if (!G.shopOpen && !WheelOpen) OpenPause();
     }
 
@@ -52,6 +52,7 @@ public partial class UI {
             if (Btn(new Rect(x, y, half, 50), "MATCH SETTINGS", Orange, 17)) Page("rules"); if (Btn(new Rect(x + half + 10, y, half, 50), Friends == 0 ? "PLAYERS" : $"PLAYERS ({Friends + 1})", Orange, 17)) Page("players"); y += 62;
         }
         y += 8; if (Btn(new Rect(x, y, w, 50), "LEAVE GAME", Bad, 20)) AskLeave(); y += 60;
+        if (Web.On && Btn(new Rect(x, y, w, 40), Screen.fullScreen ? "LEAVE FULL SCREEN" : "FULL SCREEN", Grey, 16)) Screen.fullScreen = !Screen.fullScreen;
         if (!Web.On && Btn(new Rect(x, y, w, 40), "QUIT TO DESKTOP", Grey, 16)) Ask("QUIT TO DESKTOP?", Net.isHost && Friends > 0 ? "You're the host, so this ends the game for everyone." : "The sheep will remember this.", "QUIT", Application.Quit);
     }
     void AskPage() {

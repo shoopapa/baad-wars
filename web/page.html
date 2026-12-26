@@ -21,9 +21,12 @@ progress{accent-color:#78df55;width:100%}button{font:inherit;font-weight:700;bor
 </main>
 <script>
 // web.sh fills in the version. The host's game turns hosted on when it hands out this page (WebHost.cs looks for exactly those words).
-window.BAAD = { version: "VERSION", hosted: false, playing: false };
+window.BAAD = { version: "VERSION", hosted: false, playing: false, freed: false };
 const $=q=>document.querySelector(q),canvas=$('canvas'),panel=$('#load'),statusLine=$('[role=status]'),bar=$('progress'),button=$('button');
 addEventListener('beforeunload',e=>{if(BAAD.playing)e.preventDefault()}); // Ctrl+W closes the tab on Windows, and W is forward
+// Esc belongs to the game's menu. Where the browser allows it, a tap no longer leaves full screen (holding it still does). Elsewhere the browser keeps Esc to itself, so the game hears that the mouse got loose instead.
+document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)navigator.keyboard?.lock?.(['Escape']).catch(()=>{});else navigator.keyboard?.unlock?.()});
+document.addEventListener('pointerlockchange',()=>{BAAD.freed=!document.pointerLockElement});
 const files=[['loader.js','text/javascript'],['framework.js','text/javascript'],['data','application/octet-stream'],['wasm','application/wasm']];
 const have={},size={};
 // The files are stored gzipped and unpacked here, so any plain file server can hand them out.

@@ -1,3 +1,5 @@
+**[▶ Play in your browser](https://shoopapa.github.io/baad-wars/)** (nothing to install)
+
 # BAAD WARS
 
 A goofy low-poly bed-defence game for you and your friends on the same network. Guard your bed, break theirs, and mind the sheep. There are guns, bats, grappling hooks, exploding sheep and far too many hats. Bots fill the empty spots, so you can also play alone.
