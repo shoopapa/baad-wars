@@ -32,7 +32,7 @@ If the message comes from **Smart App Control** instead, there is no Run anyway 
 
 ### Updates
 
-The game looks here for a newer version when it opens, fetches it (less than 1 MB) and swaps to it at the main menu. It never does that in the middle of a match, and without internet it just starts as usual. It only accepts updates signed by us, and it sends nothing about you. Now and then an update needs a whole new download: then the menu shows a button for it.
+The game looks here for a newer version when it opens, fetches it (about 1 MB) and swaps to it at the main menu. It never does that in the middle of a match, and without internet it just starts as usual. It only accepts updates signed by us, and it sends nothing about you. Now and then an update needs a whole new download: then the menu shows a button for it.
 
 ## Play together
 

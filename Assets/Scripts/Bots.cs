@@ -235,7 +235,7 @@ public partial class Bots : MonoBehaviour { // the battle royale's own brains ar
     }
 
     void Scan(PlayerInfo p, Brain b) {
-        PlayerInfo best = null; float bd = 45f; if (G.Royale) bd = Mathf.Lerp(13, 60, ((Time.time - G.matchStart) / BattleRules.Now.StormPace - 25) / 130); // busy looting at first: they only mind who comes close, or whoever hit them
+        PlayerInfo best = null; float bd = 45f; if (G.Royale) bd = Mathf.Lerp(9, 60, ((Time.time - G.matchStart) / BattleRules.Now.StormPace - 105) / 100); // busy looting at first: they only mind who comes close, or whoever hit them
         foreach (var e in list) {
             if (e.team == p.team || !e.alive || e.Invuln) continue;
             float d = (e.pos - p.pos).magnitude; if (e.gliding) continue; if (e.knocked) d = d * 2 + 12; if (e == threat[p.team]) d *= .4f; if (G.Royale && Game.I.HitBy(p.id) == e.id) d *= .2f; if (d < bd && !Blocked(Eye(p), Chest(e))) { bd = d; best = e; } // whoever is at our bed comes first

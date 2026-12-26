@@ -339,7 +339,7 @@ public partial class Game : MonoBehaviour {
         switch (m) {
             case Msg.Welcome: G.myId = k.I(); Net.ToServer(Msg.Skin, UI.MySkin); break;
             case Msg.PhaseSet: {
-                G.mode = (Mode)k.I(); G.royaleTeams = k.I(); var ph = (Phase)k.I(); int mi = k.I(); G.mapIndex = mi; G.winner = k.I(); G.matchStart = Time.time - k.F(); G.overEnds = Time.time + k.F(); for (int i = 0; i < G.TeamCount; i++) G.places[i] = k.I(); var was = G.phase; bool fresh = ph == Phase.Playing && (was != Phase.Playing || Net.isHost);
+                G.mode = (Mode)k.I(); G.royaleTeams = k.I(); var ph = (Phase)k.I(); int mi = k.I(); G.mapIndex = mi; G.winner = k.I(); G.matchStart = Time.time - k.F(); G.overEnds = Time.time + k.F(); for (int i = 0; i < G.MAX_TEAMS; i++) G.places[i] = i < G.TeamCount ? k.I() : 0; var was = G.phase; bool fresh = ph == Phase.Playing && (was != Phase.Playing || Net.isHost);
                 if (ph == Phase.Lobby && was == Phase.Playing) builtMap = -1; // ended early: clear up the half-played map
                 if (mi != builtMap || (fresh && !Net.isHost) || builtSky != (ph == Phase.Lobby)) BuildMap(mi, ph == Phase.Lobby); G.phase = ph; G.shopOpen = false; G.startAt = 0; foreach (var x in G.players.Values) x.emote = -1;
                 if (ph == Phase.Over) { bool w = G.Me != null && G.Me.team == G.winner; Sfx.Play2D(w ? "win" : "lose"); G.overAt = Time.time; G.ready = 0; var c = PlayerCtl.I.cam.transform; endPos = c.position; endRot = c.rotation; PlayerCtl.I.SetAlive(false); c.SetPositionAndRotation(endPos, endRot); }

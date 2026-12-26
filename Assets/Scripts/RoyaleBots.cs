@@ -5,7 +5,7 @@ using UnityEngine;
 
 public partial class Bots {
     class Plan {
-        public Vector3 land; public bool picked; public readonly List<Vector3> path = new List<Vector3>(); public int at; public float thinkAt, pathAt, healAt = -1, helpAt = -1, movedAt, slowAt; public Item heal; public int help = -1; public Vector3 goal, was; public bool want, hurry; public int why, target = -1; // why: 0 roam, 1 loot, 2 chest, 3 help, 4 run, 5 follow
+        public Vector3 land; public bool picked; public readonly List<Vector3> path = new List<Vector3>(); public int at; public float jamAt, thinkAt, pathAt, healAt = -1, helpAt = -1, movedAt, slowAt; public Item heal; public int help = -1; public Vector3 goal, was; public bool want, hurry; public int why, target = -1; // why: 0 roam, 1 loot, 2 chest, 3 help, 4 run, 5 follow
         public readonly HashSet<int> skip = new HashSet<int>(); // things it couldn't get to
     }
     readonly Dictionary<int, Plan> plans = new Dictionary<int, Plan>(); int walker; const float NEAR = 1.1f;
@@ -50,14 +50,14 @@ public partial class Bots {
         float now = Time.time; bool foe = b.foe != null; float near = foe ? (b.foe.pos - p.pos).magnitude : 99;
         if (q.healAt >= 0) { if (foe && near < 28 || !Royale.CanUse(p, q.heal)) { q.healAt = -1; Net.ServerFrom(p.id, Msg.Use, -1, false); } else return; }
         if (q.helpAt >= 0) { if (!G.players.TryGetValue(q.help, out var v) || !v.knocked || !v.alive || foe && near < 12) { q.helpAt = -1; Net.ServerFrom(p.id, Msg.Revive, 0, false); } else return; }
-        bool safe = Safe(p.pos); if (!safe) { if (q.why != 4 || !q.want || !Safe(q.goal, 2)) Head(q, Spot(p), 4, true); return; } if (q.why == 4) q.want = false;
+        bool safe = Safe(p.pos); if (!safe) { if (q.why != 4 || !q.want || !Safe(q.goal, 2)) Head(q, Spot(p), 4, true); return; } if (q.why == 4) { q.want = false; q.why = 0; }
         if (!foe) {
             var h = Royale.CanUse(p, Item.Bandage) && p.hp < 75 ? Item.Bandage : Royale.CanUse(p, Item.Big) && p.shield <= 50 ? Item.Big : Royale.CanUse(p, Item.Mini) && p.shield < 50 ? Item.Mini : Royale.CanUse(p, Item.Bandage) && p.hp < 90 ? Item.Bandage : Item.Bat;
             if (h != Item.Bat) { q.heal = h; q.healAt = now; p.held = h; Net.ServerFrom(p.id, Msg.Use, (int)h, false); return; }
         }
         PlayerInfo down = null; foreach (var m in list) if (m != p && m.team == p.team && m.alive && m.knocked && (m.pos - p.pos).magnitude < 60 && !plans_Helping(m.id, p.id) && Safe(m.pos, 0)) down = m;
         if (down != null && !(foe && near < 15)) { if ((down.pos - p.pos).magnitude < 2.2f) { q.want = false; q.help = down.id; q.helpAt = now; Net.ServerFrom(p.id, Msg.Revive, down.id, true); } else { q.help = down.id; Head(q, down.pos, 3, true); } return; }
-        if (q.why == 3) q.want = false;
+        if (q.why == 3) { q.want = false; q.why = 0; }
         // anything good nearby? Without a gun that's all there is
         float reach = Armed(p) ? foe ? 0 : 26 : 70, best = 1e9f; int id = -1; var at = Vector3.zero; int why = 1;
         if (reach > 0) {
@@ -72,7 +72,7 @@ public partial class Bots {
         var boss = Boss(p); if (boss != null && !foe) { float d = Flat(boss.pos - p.pos).magnitude; if (d > 11) { if (!q.want || Flat(q.goal - boss.pos).magnitude > 9) { var j = Random.insideUnitCircle * 5; Head(q, boss.pos + new Vector3(j.x, 0, j.y), 5, d > 25); } return; } if (q.why == 5) q.want = false; if (!boss.bot) return; }
         if (!q.want && !foe) { // go and find somebody
             float el = now - G.matchStart; PlayerInfo prey = null; float pd = el > 150 * BattleRules.Now.StormPace ? 400 : 60; foreach (var e in list) if (e.team != p.team && e.alive && !e.gliding) { float d = (e.pos - p.pos).magnitude * Random.Range(.8f, 1.3f); if (d < pd && Safe(e.pos, 0)) { pd = d; prey = e; } }
-            var j = Random.insideUnitCircle * 8; Head(q, prey != null && (el > 60 || Random.value < .4f) ? prey.pos + new Vector3(j.x, 0, j.y) : Spot(p), 0, false);
+            var j = Random.insideUnitCircle * 8; Head(q, prey != null && (el > 130 * BattleRules.Now.StormPace || Random.value < .15f) ? prey.pos + new Vector3(j.x, 0, j.y) : Spot(p), 0, false);
         }
     }
     bool plans_Helping(int down, int me) { foreach (var kv in plans) if (kv.Key != me && kv.Value.helpAt >= 0 && kv.Value.help == down) return true; return false; }
@@ -94,16 +94,18 @@ public partial class Bots {
             if (dir != Vector3.zero && Safe(p.pos + dir * 3, 0) && !Step(p, ref dir, speed * .85f, dt, false)) b.strafe = -b.strafe; return dir;
         }
         if (!q.want) { q.movedAt = now; return Vector3.zero; }
-        float left = Flat(q.goal - p.pos).magnitude; if (left < (q.why == 0 || q.why == 5 ? 2.5f : NEAR)) { q.want = false; q.movedAt = now; q.thinkAt = Mathf.Min(q.thinkAt, now + (q.why == 0 ? Random.Range(.3f, 1.6f) : 0)); return Vector3.zero; }
+        float left = Flat(q.goal - p.pos).magnitude; if (left < (q.why == 0 || q.why == 5 ? 2.5f : NEAR)) { float up = q.goal.y - p.pos.y; if (up < -1.2f) { Hop(p, b, q.goal); return Vector3.zero; } if (up > 1.8f && (q.why == 1 || q.why == 2)) q.skip.Add(q.why == 2 ? q.target : -1 - q.target); /* it's a floor up: leave it to people */ q.want = false; q.movedAt = now; q.thinkAt = Mathf.Min(q.thinkAt, now + (q.why == 0 ? Random.Range(.3f, 1.6f) : 0)); return Vector3.zero; }
         if (q.path.Count == 0 && now > q.pathAt && ready && walker != routed) { routed = walker; q.pathAt = now + 1.5f; q.at = 0; if (!Route(p.pos, q.goal, q.path)) { if (q.why == 1 || q.why == 2) { q.skip.Add(q.why == 2 ? q.target : -1 - q.target); q.want = false; } } }
+        if (q.path.Count > 0 && q.at < q.path.Count && p.pos.y - q.path[q.at].y > 2.3f && Flat(q.path[q.at] - p.pos).magnitude < 9) { Hop(p, b, q.path[Mathf.Min(q.at + 1, q.path.Count - 1)]); q.path.Clear(); q.pathAt = 0; return Vector3.zero; } // up on a roof or a wall: the squares are all down there
         var to = q.at < q.path.Count ? q.path[q.at] : q.goal; if (q.at < q.path.Count && Flat(to - p.pos).magnitude < NEAR) { q.at++; to = q.at < q.path.Count ? q.path[q.at] : q.goal; }
         dir = Flat(to - p.pos); if (dir.sqrMagnitude < .01f) return Vector3.zero; dir.Normalize(); bool ok = Step(p, ref dir, speed, dt, true);
-        if (Flat(p.pos - q.was).magnitude > .8f) { q.was = p.pos; q.movedAt = now; } else if (now > q.movedAt + 1.6f) { // stuck: think again, and if that doesn't help, hop to the next square but one
-            q.movedAt = now; b.jams++; q.path.Clear(); q.pathAt = 0; if (b.jams % 2 == 0 && ready) { int c = Cell(p.pos); for (int n = 0; n < 24; n++) { int o = At(c % side + Random.Range(-3, 4), c / side + Random.Range(-3, 4)); if (o >= 0 && open[o] && Mathf.Abs(cells[o] - p.pos.y) < 3.5f) { StartLeap(p, b, Mid(o)); p.grappling = false; break; } } }
+        if (Flat(p.pos - q.was).magnitude > .8f) { q.was = p.pos; q.movedAt = now; if (b.jams > 0 && now > q.jamAt + 5) b.jams = 0; } else if (now > q.movedAt + 1.6f) { // stuck: think again, and if that doesn't help, hop to the next square but one
+            q.movedAt = q.jamAt = now; b.jams++; testJams++; if (q.path.Count > 0 && b.jams > 1) Hop(p, b, q.path[Mathf.Min(q.at + b.jams / 2, q.path.Count - 1)]); q.path.Clear(); q.pathAt = 0;
         }
         return ok ? dir : Vector3.zero;
     }
 
+    void Hop(PlayerInfo p, Brain b, Vector3 to) { StartLeap(p, b, to); b.leapH = Mathf.Max(1.2f, 2 - (p.pos.y - to.y) * .15f); p.grappling = false; } int testJams;
     // ---------- the way there: A* over 2 m squares ----------
     float[] cells; bool[] open; byte[] ways; int side, routed; float half; bool ready; const float SQ = 2; static readonly (int x, int z, float d)[] Dirs = { (1, 0, 1), (0, 1, 1), (-1, 0, 1), (0, -1, 1), (1, 1, 1.41f), (-1, 1, 1.41f), (-1, -1, 1.41f), (1, -1, 1.41f) };
     int At(int x, int z) => x < 0 || z < 0 || x >= side || z >= side ? -1 : z * side + x; int Cell(Vector3 p) => At(Mathf.Clamp((int)((p.x + half) / SQ), 0, side - 1), Mathf.Clamp((int)((p.z + half) / SQ), 0, side - 1)); Vector3 Mid(int i) => new Vector3(i % side * SQ - half + SQ / 2, cells[i], i / side * SQ - half + SQ / 2);
@@ -128,6 +130,7 @@ public partial class Bots {
         }
         return false;
     }
+    public static string TestWhy(int id) { if (!I || !I.plans.TryGetValue(id, out var q) || !I.brains.TryGetValue(id, out var b)) return "no plan"; return $"why {q.why} want {q.want} goal {q.goal} step {q.at}/{q.path.Count} {(q.at < q.path.Count ? q.path[q.at].ToString() : "")} jams {b.jams} foe {b.foe?.name} heal {q.healAt >= 0} help {q.helpAt >= 0} leap {b.leaping}, {I.testJams} jams in all"; }
     public static string TestGrid() { if (!I || !I.ready) return "not ready"; int o = 0; foreach (var w in I.ways) if (w != 0) o++; return $"{o} of {I.ways.Length} squares can be walked"; }
     public static bool TestRoute(Vector3 a, Vector3 b) => I && I.ready && I.Route(a, b, new List<Vector3>());
 }

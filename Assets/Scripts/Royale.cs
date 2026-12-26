@@ -95,8 +95,8 @@ public static class Royale {
         const int N = 64; const float TOP = 130; wall = Models.Root("Wolf Fog", G.map.root).transform; var v = new List<Vector3>(); var tri = new List<int>();
         for (int i = 0; i <= N; i++) { float a = i * 6.2832f / N; var p = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); v.Add(p); v.Add(p + Vector3.up * TOP); }
         for (int i = 0; i < N; i++) { int a = i * 2; tri.AddRange(new[] { a, a + 1, a + 2, a + 2, a + 1, a + 3, a, a + 2, a + 1, a + 2, a + 3, a + 1 }); } // both sides
-        var m = new Mesh { name = "Fog" }; m.SetVertices(v); m.SetTriangles(tri, 0); m.normals = v.Select(p => new Vector3(p.x, 0, p.z)).ToArray(); m.RecalculateBounds();
-        foreach (var (size, a) in new[] { (1f, .2f), (1.012f, .16f) }) { var o = Models.Root("Side", wall); o.transform.localScale = new Vector3(size, 1, size); o.AddComponent<MeshFilter>().sharedMesh = m; o.AddComponent<MeshRenderer>().sharedMaterial = G.FadeMat(new Color(Purple.r, Purple.g, Purple.b, a)); }
+        var m = new Mesh { name = "Fog" }; m.SetVertices(v); m.SetTriangles(tri, 0); m.normals = v.Select(p => Vector3.up).ToArray(); /* lit from above, the same all the way round */ m.RecalculateBounds();
+        foreach (var (size, high, a) in new[] { (1f, 1f, .28f), (1.012f, .28f, .3f), (1.024f, .13f, .34f), (1.036f, .06f, .34f) }) { /* thickest near the ground */ var o = Models.Root("Side", wall); o.transform.localScale = new Vector3(size, high, size); o.AddComponent<MeshFilter>().sharedMesh = m; o.AddComponent<MeshRenderer>().sharedMaterial = G.FadeMat(new Color(.74f, .5f, 1f, a)); }
         eyes.Clear(); for (int i = 0; i < 14; i++) { var e = Models.Root("Eyes", G.map.root).transform; foreach (int s in new[] { -1, 1 }) G.Prim(PrimitiveType.Sphere, e, new Vector3(s * .22f, 0, 0), new Vector3(.2f, .13f, .1f), new Color(1, .85f, .2f), false, new Vector3(0, 0, s * 20), 1.5f); eyes.Add(e); }
     }
     public static GameObject Show(Thing x) {
