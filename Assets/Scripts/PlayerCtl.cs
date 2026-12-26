@@ -15,7 +15,7 @@ public partial class PlayerCtl : MonoBehaviour {
     static readonly Item[] Best = { Item.Rifle, Item.Smg, Item.Shotgun, Item.Sniper, Item.Pistol };
     static readonly Vector3Int[] Sides = { Vector3Int.up, Vector3Int.down, Vector3Int.left, Vector3Int.right, new Vector3Int(0, 0, 1), new Vector3Int(0, 0, -1) };
 
-    readonly int[] mags = new int[12]; readonly float[] nextFire = new float[12];
+    readonly int[] mags = new int[G.ITEMS]; readonly float[] nextFire = new float[G.ITEMS];
     bool alive = true, fell, released, active, swallow, charging, grounded, jumpHeld, walkHeld, crouchHeld;
     Vector2 move; Vector3 groundN = Vector3.up;
     const float JUMP_MEMORY = .1f; float jumpUntil = -9; // a wheel notch lasts one frame, so the next physics steps get to see it too
@@ -120,7 +120,7 @@ public partial class PlayerCtl : MonoBehaviour {
     Transform self; Doll selfDoll; Emoter selfEmote; string selfSkin; int selfTeam; float bodyYaw; int emoteHp; public bool BodyShown => self && self.gameObject.activeSelf; public float BodyYaw => BodyShown ? bodyYaw : yaw;
     /// Your own sheep, for emotes and for when you die. Made as soon as you're in the match, so it doesn't take time when it's needed.
     void Body(PlayerInfo me) {
-        if (self && selfSkin == me.skin && selfTeam == me.team) return; if (self) Destroy(self.gameObject); self = new GameObject("Self").transform; selfDoll = Doll.Make(Models.Root("Vis", self).transform, G.TeamColors[Mathf.Clamp(me.team, 0, 3)], me.id, me.skin, true);
+        if (self && selfSkin == me.skin && selfTeam == me.team) return; if (self) Destroy(self.gameObject); self = new GameObject("Self").transform; selfDoll = Doll.Make(Models.Root("Vis", self).transform, G.TeamColors[Mathf.Clamp(me.team, 0, G.MAX_TEAMS - 1)], me.id, me.skin, true);
         selfEmote = new Emoter(selfDoll); selfSkin = me.skin; selfTeam = me.team; foreach (var t in self.GetComponentsInChildren<Transform>()) t.gameObject.layer = 2; self.gameObject.SetActive(false);
     }
     /// You died: your body tumbles away in front of you, if there's room.

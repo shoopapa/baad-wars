@@ -88,8 +88,8 @@ public class Barnyard : MonoBehaviour {
         for (int i = 0; i < order.Count; i++) {
             var p = order[i]; string key = p.skin + p.team; if (!cast.TryGetValue(p.id, out var a)) { cast[p.id] = a = new Actor { root = Models.Root("Actor" + p.id, transform).transform, seed = p.id * 1.7f }; }
             if (a.key != key) { // new outfit or team: poof
-                if (a.key != null) { a.hop = t; Fx.Puff(a.root.position + Vector3.up, G.TeamColors[Mathf.Clamp(p.team, 0, 3)], 14); a.em.End(); a.doll.vis.gameObject.SetActive(false); Destroy(a.doll.vis.gameObject); }
-                a.key = key; var vis = Models.Root("Vis", a.root).transform; a.doll = Doll.Make(vis, G.TeamColors[Mathf.Clamp(p.team, 0, 3)], p.id, p.skin); a.em = new Emoter(a.doll);
+                if (a.key != null) { a.hop = t; Fx.Puff(a.root.position + Vector3.up, G.TeamColors[Mathf.Clamp(p.team, 0, G.MAX_TEAMS - 1)], 14); a.em.End(); a.doll.vis.gameObject.SetActive(false); Destroy(a.doll.vis.gameObject); }
+                a.key = key; var vis = Models.Root("Vis", a.root).transform; a.doll = Doll.Make(vis, G.TeamColors[Mathf.Clamp(p.team, 0, G.MAX_TEAMS - 1)], p.id, p.skin); a.em = new Emoter(a.doll);
             }
             var want = !party ? Spot(i) : i < stars ? PodiumSpot(i, stars) : LoserSpot(i - stars); if (!a.placed) { a.placed = true; a.pos = i == 0 || t < castAt + 1 ? want : V(want.x < 0 ? -11 : 11, STAGE, want.z); } // people who join later walk on
             var step = want - a.pos; float d = step.magnitude; bool walk = d > .03f; a.pos = Vector3.MoveTowards(a.pos, want, dt * Mathf.Max(3.4f, d * 1.6f));

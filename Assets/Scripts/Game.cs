@@ -60,6 +60,7 @@ public class Game : MonoBehaviour {
             if (a[i] == "-testguns") StartCoroutine(GetComponent<UI>().TestGuns(a[i + 1]));
             if (a[i] == "-testlook") StartCoroutine(GetComponent<UI>().TestLook(a[i + 1]));
             if (a[i] == "-testshop") StartCoroutine(TestShop());
+            if (a[i] == "-testrmap") StartCoroutine(GetComponent<UI>().TestRoyaleMap(a[i + 1])); if (a[i] == "-testrmodels") StartCoroutine(GetComponent<UI>().TestRoyaleModels(a[i + 1]));
             if (a[i] == "-testkeys") StartCoroutine(GetComponent<UI>().TestKeys(a[i + 1])); if (a[i] == "-keylog") StartCoroutine(GetComponent<UI>().KeyLog());
             if (a[i] == "-testmap") StartCoroutine(TestMap(int.Parse(a[i + 1]), a[i + 2]));
         }
@@ -225,7 +226,7 @@ public class Game : MonoBehaviour {
         if (G.mode == Mode.Battle && fill > 0) for (int t = 0; t < G.TeamCount; t++) for (int n = G.players.Values.Count(p => p.team == t); n < size; n++) { var b = new PlayerInfo { id = botId++, bot = true, skin = Skin.Random(), team = t, name = names[k++ % names.Count] }; G.players[b.id] = b; }
         if (G.mode == Mode.Battle && fill == 0) for (int t = 0; t < G.TeamCount; t++) G.teams[t].playing = G.teams[t].bed = G.players.Values.Any(p => p.team == t); // no bots: empty teams aren't in it
         SendRules(); G.winner = -1; G.matchStart = Time.time; G.startAt = 0; G.phase = Phase.Playing; SendPhase(); for (int t = 0; t < 4; t++) SendTeam(t);
-        foreach (var p in G.players.Values.ToList()) { p.kills = p.deaths = p.beds = 0; p.eliminated = false; p.res = new int[3]; p.items = new int[12]; Kit(p); if (G.mode == Mode.Battle) BattleRules.Now.StartGear(p); else p.items[(int)Item.Wool] = 12; Spawn(p); }
+        foreach (var p in G.players.Values.ToList()) { p.kills = p.deaths = p.beds = 0; p.eliminated = false; p.res = new int[3]; p.items = new int[G.ITEMS]; Kit(p); if (G.mode == Mode.Battle) BattleRules.Now.StartGear(p); else p.items[(int)Item.Wool] = 12; Spawn(p); }
         if (G.mode == Mode.Campaign) { Campaign.Begin(); return; } Bots.Begin(); Banner(G.Practice ? "PRACTICE. NOBODY HERE TO STOP YOU." : "PROTECT YOUR BED. BREAK THEIRS.", 4);
     }
     void Spawn(PlayerInfo p) {
@@ -341,7 +342,7 @@ public class Game : MonoBehaviour {
             case Msg.Player: {
                 int id = k.I(); if (!G.players.TryGetValue(id, out var p)) G.players[id] = p = new PlayerInfo { id = id }; bool wasAlive = p.alive || (Net.isHost && p.avatar && p.avatar.gameObject.activeSelf); int oldHp = p.hp;
                 p.name = k.S(); p.skin = Skin.Clean(k.S()); p.team = k.I(); p.bot = k.B(); p.hp = k.I(); p.alive = k.B(); p.eliminated = k.B(); p.invulnUntil = Time.time + k.F(); p.respawnAt = Time.time + k.F(); p.kills = k.I(); p.deaths = k.I(); p.beds = k.I();
-                for (int i = 0; i < 3; i++) p.res[i] = k.I(); for (int i = 0; i < 12; i++) p.items[i] = k.I();
+                for (int i = 0; i < 3; i++) p.res[i] = k.I(); for (int i = 0; i < G.ITEMS; i++) p.items[i] = k.I();
                 if (id != G.myId && G.phase == Phase.Playing) { if (!p.avatar) p.avatar = Avatar3D.Create(p); p.avatar.Refresh(p); }
                 bool died = !p.alive && deadShown.Add(id); if (died) p.emote = -1; if (p.alive) deadShown.Remove(id);
                 if (died && G.phase == Phase.Playing) { var fling = Vector3.up * 6 + Random.insideUnitSphere * 4; if (id == G.myId) PlayerCtl.I.Fall(p, fling); else if (p.avatar) p.avatar.Fall(fling); p.crouch = false; if (id == G.myId) { PlayerCtl.I.SetAlive(false); Sfx.Play2D("died"); } }

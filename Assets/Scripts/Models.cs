@@ -81,7 +81,7 @@ public static partial class Models { // the guns are in Guns.cs
     }
 
     public static GameObject Weapon(Item item, Transform parent, int tier = 1) {
-        var g = Root("W_" + item, parent); if (G.Gun(item) != null) return Gun(item, g, "W_" + item); var t = g.transform; string kit = "W_" + item + (item == Item.Bat || item == Item.Wool ? tier : 1); if (Batch.Have(kit, t)) return g;
+        if (item >= Item.Bandage) return RoyaleModels.Thing(item, parent); var g = Root("W_" + item, parent); if (G.Gun(item) != null) return Gun(item, g, "W_" + item); var t = g.transform; string kit = "W_" + item + (item == Item.Bat || item == Item.Wool ? tier : 1); if (Batch.Have(kit, t)) return g;
         switch (item) {
             case Item.Bat: { // baseball bats, cocked up so you can see them. Tier 1 wood, 2 nails, 3 metal, 4 gold
                 var b = Root("Bat", t).transform; b.localEulerAngles = V(-52, -14, 0);
@@ -276,7 +276,7 @@ public class Beacon : MonoBehaviour { // all of them turn together, slowly
     void Update() { float t = Time.time; transform.localEulerAngles = new Vector3(0, t * 28, 0); var p = transform.position; p.y = y + Mathf.Sin(t * .9f) * .3f; transform.position = p; }
 }
 
-public class Avatar3D : MonoBehaviour {
+public partial class Avatar3D : MonoBehaviour {
     public int id;
     int team = -1, heldTier; string shown, skin; Item held; bool hasHeld;
     Vector3 target, last, jig, jigV; float tyaw, tpitch, yaw, pitch, speed, phase;
@@ -315,7 +315,7 @@ public class Avatar3D : MonoBehaviour {
     void Build(PlayerInfo p) {
         if (vis) { vis.gameObject.SetActive(false); Destroy(vis.gameObject); } if (bubbleMat) Destroy(bubbleMat);
         team = p.team; shown = p.name; skin = p.skin; weapon = null; hasHeld = false;
-        var c = G.TeamColors[Mathf.Clamp(team, 0, 3)]; 
+        var c = G.TeamColors[Mathf.Clamp(team, 0, G.MAX_TEAMS - 1)]; 
         vis = Pivot(transform, "Vis", Vector3.zero);
         cap = Pivot(vis, "Body", new Vector3(0, .62f, 0)).gameObject.AddComponent<CapsuleCollider>(); cap.radius = .33f; cap.height = 1.24f;
         measured = false; doll = Doll.Make(vis, c, id, p.skin, true); wob = doll.wob; head = doll.head; legL = doll.legL; legR = doll.legR; armL = doll.armL; armR = doll.armR; pupils = doll.pupils; rest = doll.rest; emoter?.End(); emoter = new Emoter(doll);

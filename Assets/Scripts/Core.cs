@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 public enum Res { Iron, Gold, Diamond }
-public enum Item { Bat, Pistol, Smg, Shotgun, Rifle, Sniper, Wool, Frag, Smoke, Pearl, SheepBomb, Grapple }
+public enum Item { Bat, Pistol, Smg, Shotgun, Rifle, Sniper, Wool, Frag, Smoke, Pearl, SheepBomb, Grapple,
+    Cannon, Ewezi, Ram, Shears, Bandage, Mini, Big, Bucket, Helm } // this row is only found in the battle royale: four guns, things that heal, two hats
 public enum Phase { Menu, Lobby, Playing, Over }
 
 // C->S messages are sent with Net.ToServer(msg,args). S->C with Net.ToAll(msg,args) (server only).
@@ -11,10 +12,12 @@ public enum Msg : byte {
     // client -> server
     Hello, State, Hit, HitBlock, HitBed, Place, Fire, Throw, Explode, Buy, Collect, Fell, Start, Shear, Teleported, PickMap, PickTeam, Skin, Emote, End, Kick, Ready, SetRules,
     // server -> client
-    Welcome, Player, Left, PhaseSet, Team, BlockSet, BedHp, Feed, Knock, Respawn, Drop, DropGone, Hurt, Banner, Countdown, Kicked, Notice, Readies, Link, Rules
+    Welcome, Player, Left, PhaseSet, Team, BlockSet, BedHp, Feed, Knock, Respawn, Drop, DropGone, Hurt, Banner, Countdown, Kicked, Notice, Readies, Link, Rules,
+    // battle royale, see Royale.cs. Client -> server first
+    Use, Loot, OpenChest, Revive, Landed, LootAdd, LootGone, Chest, Zone, Crate, Vitals, Zap
 }
 
-public enum Mode { Battle, Campaign } // Campaign is only a socket so far, see Campaign.cs
+public enum Mode { Battle, Campaign, Royale } // Campaign is only a socket so far, see Campaign.cs. Royale is in Royale.cs
 
 public class PlayerInfo {
     public int id; public string name = "?", skin = global::Skin.None; public int team; public bool bot;
@@ -22,8 +25,11 @@ public class PlayerInfo {
     public float invulnUntil;              // compare with Time.time; spawn protection (3s)
     public float respawnAt;                // Time.time when the player comes back
     public int[] res = new int[3];         // indexed by Res
-    public int[] items = new int[12];      // indexed by Item: count owned (guns/grapple 0 or 1, consumables a count)
+    public int[] items = new int[G.ITEMS]; // indexed by Item: count owned (guns/grapple 0 or 1, consumables a count)
     public int kills, deaths, beds;
+    // battle royale only
+    public int shield, helmet, hat;        // shield 0-100; helmet: headshots it can still take; hat: which one, 0 none, 1 bucket, 2 knight's helm
+    public bool knocked, gliding, usingItem; public float bleedAt, dealt; // knocked: down, a squadmate can help until bleedAt. dealt: damage done
     // movement state, synced ~30Hz
     public Vector3 pos; public float yaw, pitch; public Item held; public bool grappling, scoped, crouch; public int emote = -1; public float emoteAt; public Vector3 hook;
     public Avatar3D avatar;                // body in the world; null for the local player
@@ -40,7 +46,13 @@ public class MapInfo {
     public List<Vector3> nodes = new List<Vector3>();     // safe standing points on islands, for bots
     public float voidY = -25f; public float gravity = -22f;
     public Color sky = Color.cyan;
+    // battle royale only
+    public float radius;                                  // how far from the middle it's worth playing
+    public List<Vector3> chests = new List<Vector3>(); public List<float> chestYaw = new List<float>(); public List<Vector3> loot = new List<Vector3>(); // where things may lie, on the ground
+    public List<Area> areas = new List<Area>(); public System.Func<float, float, float> height; // ground height at x, z
 }
+/// A named place on the battle royale map
+public class Area { public string name, tagline; public Vector3 pos; public float radius; }
 
 public class GunStats { public float dmg, rpm, reload, spread, moveSpread, kick, head = 2.5f, range = 200, zoom = 1; public int mag, pellets = 1; public bool auto; }
 
@@ -56,12 +68,17 @@ public class ShopEntry {
 
 public static class G {
     public const float CELL = 1.5f;                       // wool block size in metres
-    public static readonly string[] TeamNames = { "RED", "BLUE", "GREEN", "YELLOW" };
-    public static readonly Color[] TeamColors = { new Color(.95f,.25f,.22f), new Color(.22f,.5f,.98f), new Color(.3f,.85f,.3f), new Color(1f,.85f,.15f) };
+    public const int ITEMS = 21, MAX_TEAMS = 24;         // teams past the fourth only exist in the battle royale
+    public static readonly string[] TeamNames = { "RED", "BLUE", "GREEN", "YELLOW", "PURPLE", "ORANGE", "PINK", "TEAL", "LIME", "BROWN", "SKY", "PLUM", "PEACH", "MINT", "NAVY", "RUST", "LEMON", "ROSE", "MOSS", "LILAC", "SAND", "BERRY", "SMOKE", "SNOW" };
+    public static readonly Color[] TeamColors = { new Color(.95f,.25f,.22f), new Color(.22f,.5f,.98f), new Color(.3f,.85f,.3f), new Color(1f,.85f,.15f),
+        new Color(.62f,.3f,.9f), new Color(1f,.55f,.12f), new Color(1f,.5f,.75f), new Color(.1f,.7f,.68f), new Color(.68f,.95f,.2f), new Color(.55f,.35f,.2f), new Color(.5f,.82f,1f), new Color(.5f,.15f,.42f), new Color(1f,.73f,.56f), new Color(.6f,1f,.8f),
+        new Color(.14f,.2f,.55f), new Color(.7f,.28f,.1f), new Color(1f,.97f,.5f), new Color(.92f,.2f,.5f), new Color(.38f,.5f,.2f), new Color(.78f,.7f,1f), new Color(.85f,.75f,.5f), new Color(.75f,.1f,.3f), new Color(.42f,.45f,.5f), new Color(.95f,.95f,1f) };
     public static readonly Color[] ResColors = { new Color(.8f,.8f,.85f), new Color(1f,.75f,.1f), new Color(.3f,.95f,1f) };
-    public static readonly string[] MapNames = { "Drowning In Sheep", "Dodgy Docks", "Breakfast In Space", "Ewe Vs Ewe" };
-    public static readonly int[] MapTeams = { 4, 4, 4, 2 }; // teams per map; two-team maps use RED and BLUE
-    public static int TeamCount => MapTeams[Mathf.Clamp(mapIndex, 0, MapTeams.Length - 1)];
+    public static readonly string[] MapNames = { "Drowning In Sheep", "Dodgy Docks", "Breakfast In Space", "Ewe Vs Ewe", "Once Upon A Baa" };
+    public const int BATTLE_MAPS = 4, ROYALE_MAP = 4;    // the first four are for bed battles, the last one only for the battle royale
+    public static readonly int[] MapTeams = { 4, 4, 4, 2, 1 }; // teams per map; two-team maps use RED and BLUE
+    public static bool Royale => mode == Mode.Royale; public static int royaleTeams = 4; // how many teams the rules make in a battle royale
+    public static int TeamCount => Royale ? royaleTeams : MapTeams[Mathf.Clamp(mapIndex, 0, MapTeams.Length - 1)];
 
     /// Teams in this match. Fewer than TeamCount when bots are off and nobody picked a team.
     public static int TeamsIn { get { int n = 0; for (int t = 0; t < TeamCount; t++) if (teams[t].playing) n++; return n; } }
@@ -71,12 +88,12 @@ public static class G {
     public static int mapIndex; public static MapInfo map;
     public static int myId = -1;
     public static Dictionary<int, PlayerInfo> players = new Dictionary<int, PlayerInfo>();
-    public static TeamInfo[] teams = { new TeamInfo(), new TeamInfo(), new TeamInfo(), new TeamInfo() };
+    public static TeamInfo[] teams = MakeTeams(); static TeamInfo[] MakeTeams() { var a = new TeamInfo[MAX_TEAMS]; for (int i = 0; i < a.Length; i++) a[i] = new TeamInfo(); return a; }
     public static PlayerInfo Me => players.TryGetValue(myId, out var p) ? p : null;
     public static float matchStart;                       // Time.time at match start
     public static float startAt; // lobby countdown ends then; 0 = not running
     public static int winner = -1;                        // winning team when phase==Over
-    public static float overAt, overEnds; public static int ready, readyOf; public static int[] places = new int[4]; // the end: when it began, when the lobby comes, who wants to go now, where each team came (0 = still in when it stopped)
+    public static float overAt, overEnds; public static int ready, readyOf; public static int[] places = new int[MAX_TEAMS]; // the end: when it began, when the lobby comes, who wants to go now, where each team came (0 = still in when it stopped)
     public static bool shopOpen;                          // UI sets; player input is ignored while true
     public static List<string> feed = new List<string>(); // kill feed, newest last (rich text)
     public static string banner = ""; public static float bannerUntil;
@@ -89,6 +106,10 @@ public static class G {
         { Item.Shotgun, new GunStats{dmg=12,rpm=75,reload=2.2f,spread=4.5f,moveSpread=1f,kick=4f,mag=6,pellets=9,head=1.5f,range=45} },
         { Item.Rifle,   new GunStats{dmg=33,rpm=600,reload=2.3f,spread=.25f,moveSpread=5f,kick=.95f,mag=30,auto=true,head=4f} },
         { Item.Sniper,  new GunStats{dmg=110,rpm=42,reload=3f,spread=.02f,moveSpread=9f,kick=5f,mag=5,zoom=4f} },
+        { Item.Cannon,  new GunStats{dmg=50,rpm=140,reload=2f,spread=.3f,moveSpread=2.5f,kick=3.2f,mag=7,head=2f} },
+        { Item.Ewezi,   new GunStats{dmg=13,rpm=1150,reload=1.6f,spread=1.5f,moveSpread=.9f,kick=.45f,mag=32,auto=true,head=1.8f,range=120} },
+        { Item.Ram,     new GunStats{dmg=41,rpm=400,reload=2.7f,spread=.3f,moveSpread=4f,kick=1.6f,mag=20,auto=true,head=2.5f} },
+        { Item.Shears,  new GunStats{dmg=60,rpm=130,reload=2.6f,spread=.05f,moveSpread=6f,kick=2.4f,mag=10,zoom=3f,head=2.2f} },
     };
     public static readonly MeleeTier[] Melee = { // index = tier - 1; the player's tier is items[Item.Bat]
         new MeleeTier { name = "Wooden Bat", dmg = 30, bed = 20, rate = .45f, knock = 9, woolHits = 3 },
@@ -124,7 +145,7 @@ public static class G {
     public static int LookTier(PlayerInfo p, Item i) => p == null ? 1 : i == Item.Bat ? MeleeLevel(p) : i == Item.Wool ? 1 + TeamLevel(p.team, "wool") : 1;
     public static MeleeTier MeleeOf(PlayerInfo p) => Melee[MeleeLevel(p) - 1];
     public static int RangedLevel(PlayerInfo p) { for (int i = Ranged.Length - 1; i > 0; i--) if (p.items[(int)Ranged[i]] > 0) return i + 1; return 1; }
-    public static int TeamLevel(int team, string up) { var t = teams[Mathf.Clamp(team, 0, 3)]; switch (up) { case "sharp": return t.sharp; case "armor": return t.armor; case "forge": return t.forge; case "boots": return t.boots; case "wool": return t.wool; default: return 0; } }
+    public static int TeamLevel(int team, string up) { var t = teams[Mathf.Clamp(team, 0, MAX_TEAMS - 1)]; switch (up) { case "sharp": return t.sharp; case "armor": return t.armor; case "forge": return t.forge; case "boots": return t.boots; case "wool": return t.wool; default: return 0; } }
     public static int Price(PlayerInfo p, ShopEntry e) => e.cat == Cat.Team ? e.price * Mathf.Min(3, TeamLevel(p.team, e.upgrade) + 1) : e.price;
     /// The one set of shop rules, used by the host, the shop screen and the bots.
     public static BuyState CanBuy(PlayerInfo p, ShopEntry e) {

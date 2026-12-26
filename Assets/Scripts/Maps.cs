@@ -17,6 +17,7 @@ public static class Maps {
 
     /// skyOnly: just the light and the colours, for the menu and the lobby, where the map itself is never in view.
     public static MapInfo Build(int index, bool skyOnly = false) {
+        if (index == G.ROYALE_MAP) { if (root) Object.Destroy(root.gameObject); root = new GameObject("Map " + G.MapNames[index]).transform; return info = RoyaleMap.Build(root, skyOnly); }
         style = Mathf.Clamp(index, 0, 3); // 0 meadow, 1 docks, 2 breakfast, 3 snow (two teams)
         rng = new System.Random(1337 + style * 77); avoid.Clear();
         if (root) Object.Destroy(root.gameObject);

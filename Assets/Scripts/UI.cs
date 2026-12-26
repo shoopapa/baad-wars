@@ -7,7 +7,7 @@ using UnityEngine;
 public partial class UI : MonoBehaviour { // the shop and hurt arrows are in ShopUI.cs
     const float H = 720;
     static readonly Color Dark = new Color(.08f, .07f, .12f), Panel = new Color(.2f, .18f, .3f, .94f), Pink = new Color(1f, .45f, .7f), Cream = new Color(1f, .96f, .85f), Go = new Color(.35f, .8f, .3f), Bad = new Color(.9f, .3f, .3f), Grey = new Color(.4f, .4f, .46f);
-    public static readonly string[] ItemNames = { "Bat", "Pistol", "SMG", "Shotgun", "Rifle", "Sniper", "Wool", "Frag", "Smoke", "Pearl", "Sheep Bomb", "Grapple" };
+    public static readonly string[] ItemNames = { "Bat", "Pistol", "SMG", "Shotgun", "Rifle", "Sniper", "Wool", "Frag", "Smoke", "Pearl", "Sheep Bomb", "Grapple", "Hand Cannon", "Ewezi", "Battle Ram", "Shearshot", "Bandage", "Mini Shield", "Big Shield", "Bucket", "Knight Helm" };
     static readonly string[] ResNames = { "IRON", "GOLD", "DIAMOND" };
     static readonly Color[] MapCols = { new Color(.3f, .65f, .9f), new Color(.75f, .5f, .3f), new Color(.5f, .35f, .8f), new Color(.35f, .5f, .72f) };
     static readonly string[] MapBlurbs = { "Moist. Very moist.", "Health and safety left.", "The eggs are load-bearing.", "Red vs Blue. Snow mercy." };
@@ -85,7 +85,7 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
     static readonly Color Mid = new Color(.98f, .75f, .15f);
     static Color HpColor(float hp) => hp < .5f ? Color.Lerp(Bad, Mid, hp * 2) : Color.Lerp(Mid, Go, hp * 2 - 1); // red, yellow, green: never brown
     static string Clock(float s) { int i = Mathf.Max(0, Mathf.CeilToInt(s)); return (i / 60) + ":" + (i % 60).ToString("00"); }
-    static int T(PlayerInfo p) => Mathf.Clamp(p.team, 0, 3);
+    static int T(PlayerInfo p) => Mathf.Clamp(p.team, 0, G.MAX_TEAMS - 1);
 
     void OnGUI() {
         if (st == null) {
