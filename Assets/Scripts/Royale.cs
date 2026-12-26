@@ -114,7 +114,7 @@ public partial class Game {
     int thingId, crates; float nextTake, nextFogHurt; readonly Dictionary<int, (int who, float since)> helping = new Dictionary<int, (int, float)>(); readonly Dictionary<int, int> downBy = new Dictionary<int, int>(); readonly Dictionary<int, float> glideUntil = new Dictionary<int, float>(), usingSince = new Dictionary<int, float>();
     /// Puts everyone in a team that exists and has room. Friends end up together unless they pick otherwise.
     void FitRoyale() {
-        var r = BattleRules.Next; if (r.SquadSize > fitted) foreach (var p in G.players.Values) p.team = -1; fitted = r.SquadSize; /* bigger flocks: friends together, not against each other */ var people = G.players.Values.Where(p => !p.bot).OrderBy(p => p.id).ToList(); int teams = Royale.TeamsFor(r, people.Count); if (r.SquadSize > 1 && people.Count >= teams * r.SquadSize) teams = Mathf.Min(teams + 1, G.MAX_TEAMS); /* every place taken: a spare team, or nobody could swap */ if (teams != G.royaleTeams) { G.royaleTeams = teams; SendPhase(); }
+        var r = BattleRules.Next; var people = G.players.Values.Where(p => !p.bot).OrderBy(p => p.id).ToList(); if (r.SquadSize > fitted && (r.Flock > 0 || people.Count > r.SquadSize)) { people = people.OrderBy(p => p.team).ThenBy(p => p.id).ToList(); foreach (var p in people) p.team = -1; } fitted = r.SquadSize; /* bigger flocks: friends together, not against each other. Pairs stay pairs, and without bots somebody has to be the other side */ int teams = Royale.TeamsFor(r, people.Count); if (r.SquadSize > 1 && people.Count >= teams * r.SquadSize) teams = Mathf.Min(teams + 1, G.MAX_TEAMS); /* every place taken: a spare team, or nobody could swap */ if (teams != G.royaleTeams) { G.royaleTeams = teams; SendPhase(); }
         var n = new int[teams]; foreach (var p in people) { int t = p.team; if (t < 0 || t >= teams || n[t] >= r.SquadSize) t = System.Array.FindIndex(n, x => x < r.SquadSize); n[t]++; if (t != p.team) { p.team = t; SendPlayer(p); } }
     }
     /// The circles, the chests, the loot and everybody in the air above it all.
@@ -134,7 +134,7 @@ public partial class Game {
         var s = Royale.Stages[stage]; float pace = BattleRules.Now.StormPace, first = stage == 0 ? Royale.r1 : fogFirst; fogFirst = first; float r = first * s.size; var j = Random.insideUnitCircle * Mathf.Max(0, Royale.r1 - r) * .9f; var next = Royale.c1 + new Vector3(j.x, 0, j.y);
         Net.ToAll(Msg.Zone, stage, Royale.c1, Royale.r1, next, r, s.wait * pace, s.shrink * pace);
     }
-    float fogFirst, zoneAgain; int fitted;
+    readonly Dictionary<int, float> knockedAt = new Dictionary<int, float>(); float fogFirst, zoneAgain; int fitted;
     void Drop(Item item, int count, Vector3 pos, int by = -1) => Net.ToAll(Msg.LootAdd, thingId++, (int)item, count, pos, by);
     /// Puts things in a ring around a spot, on whatever is under it.
     void Scatter(List<(Item, int)> l, Vector3 mid, float size, int by, float turn = 0, float arc = 360) {
@@ -176,13 +176,13 @@ public partial class Game {
     }
     /// Shield first, a helmet for the head, and squadmates get knocked down instead of out. True: nobody died of it here, or it's been dealt with.
     void HurtRoyale(PlayerInfo v, float dmg, PlayerInfo by, string how, bool head) {
-        if (v.knocked && Time.time < v.bleedAt - Royale.DOWN_TIME + .35f) return; // the rest of the blast that knocked them over
+        if (v.knocked && knockedAt.TryGetValue(v.id, out float ka) && Time.time < ka + .35f) return; // the rest of the blast that knocked them over
         if (how == UI.ItemNames[(int)Item.Sniper] && !head) dmg *= Royale.SNIPER;
         if (head && v.helmet > 0 && !v.knocked) { float gun = 2; for (int i = 0; i < UI.ItemNames.Length; i++) if (UI.ItemNames[i] == how && G.Gun((Item)i) is GunStats g) gun = g.head; dmg = Mathf.Min(dmg / gun, Royale.HELMET_CAP); v.helmet--; if (v.helmet == 0) v.hat = 0; Net.ToAll(Msg.Bonk, v.id, v.helmet > 0 ? 0 : 1); head = false; }
         int all = Mathf.Max(1, Mathf.RoundToInt(Mathf.Min(dmg, 400))), left = all; bool past = how == "fog" || how == "gravity" || v.knocked; // the fog and the ground don't care about shields
         if (!past && v.shield > 0) { int s = Mathf.Min(v.shield, all); v.shield -= s; left -= s; Net.ToAll(Msg.Bonk, v.id, v.shield > 0 ? 2 : 3); } if (by != null && by != v) { by.dealt += Mathf.Min(all, v.hp + all - left); dirty.Add(by.id); } v.hp -= left;
         if (v.hp > 0) return; if (v.knocked || G.players.Values.All(p => p == v || p.team != v.team || !p.alive || p.knocked)) { Kill(v, by, how, head); return; }
-        v.knocked = true; v.hp = Royale.DOWN_HP; v.shield = 0; v.usingItem = v.grappling = false; v.bleedAt = Time.time + Royale.DOWN_TIME; if ((by == null || by == v) && lastHit.TryGetValue(v.id, out var lh) && Time.time - lh.Item2 < 8) by = P(lh.Item1); if (by != null && by != v) downBy[v.id] = by.id; else downBy.Remove(v.id);
+        v.knocked = true; knockedAt[v.id] = Time.time; v.hp = Royale.DOWN_HP; v.shield = 0; v.usingItem = v.grappling = false; v.bleedAt = Time.time + Royale.DOWN_TIME; if ((by == null || by == v) && lastHit.TryGetValue(v.id, out var lh) && Time.time - lh.Item2 < 8) by = P(lh.Item1); if (by != null && by != v) downBy[v.id] = by.id; else downBy.Remove(v.id);
         Net.ToAll(Msg.Bonk, v.id, 4); Feed(by != null && by != v ? $"{Tag(by)} knocked over {Tag(v)}" : $"{Tag(v)} fell over"); dirty.Add(v.id);
     }
     PlayerInfo KnockedBy(PlayerInfo v) => downBy.TryGetValue(v.id, out int id) ? P(id) : null;
@@ -198,7 +198,7 @@ public partial class Game {
         if (t > zoneAgain) { zoneAgain = 1e9f; if (Royale.stage == 0) Net.ToAll(Msg.Zone, 0, Royale.c0, Royale.r0, Royale.c1, Royale.r1, Royale.from - t, Royale.to - Royale.from); } // friends were still building the map the first time, so their clocks ran late
         if (t >= Royale.to && Royale.stage + 1 < Royale.Stages.Length) { NextFog(Royale.stage + 1); }
         if (el > Royale.CrateAt(crates)) { var spots = G.map.nodes.Where(n => { var d = n - Royale.c1; d.y = 0; return d.magnitude < Mathf.Max(Royale.r1 * .8f, 6); }).ToList(); if (spots.Count == 0) spots.Add(new Vector3(Royale.c1.x, G.map.height(Royale.c1.x, Royale.c1.z), Royale.c1.z)); Net.ToAll(Msg.Crate, Royale.NewCrate(crates), spots[Random.Range(0, spots.Count)], 12f); crates++; Shout("SUPPLY DROP! Follow the parachute", 4); }
-        if (t > nextFogHurt) { nextFogHurt = t + 1; everyone.Clear(); everyone.AddRange(G.players.Values); foreach (var p in everyone) if (p.alive && !p.gliding && Royale.InFog(p.pos)) Damage(p, Royale.Hurt, null, "fog"); }
+        if (t > nextFogHurt) { nextFogHurt = t + 1; everyone.Clear(); everyone.AddRange(G.players.Values); foreach (var p in everyone) if (p.alive && !p.gliding && Royale.InFog(p.pos)) Damage(p, Royale.Hurt, null, "fog"); foreach (var h in helping.Values) if (P(h.who) != null) dirty.Add(h.who); /* their clocks stand still too */ }
         if (G.phase != Phase.Playing) return;
         everyone.Clear(); everyone.AddRange(G.players.Values); foreach (var p in everyone) {
             if (p.gliding && glideUntil.TryGetValue(p.id, out float g) && t > g) { p.gliding = false; p.invulnUntil = t + 1; dirty.Add(p.id); }
@@ -206,7 +206,7 @@ public partial class Game {
         }
         if (helping.Count > 0) foreach (var h in helping.ToList()) { var m = P(h.Key); var v = P(h.Value.who); if (m == null || v == null || !m.alive || m.knocked || !v.alive || !v.knocked || (m.pos - v.pos).magnitude > Royale.HELP_DIST + 1) { StopHelp(h.Key); continue; } if (t < h.Value.since + Royale.HELP_TIME) continue; helping.Remove(h.Key); v.knocked = false; v.hp = Royale.UP_HP; downBy.Remove(v.id); lastHit.Remove(v.id); dirty.Add(v.id); Net.ToAll(Msg.Bonk, v.id, 5); Feed($"{Tag(m)} got {Tag(v)} back on their hooves"); }
         if (t > nextTake) {
-            nextTake = t + .12f; foreach (var p in G.players.Values) { if (!p.alive || p.knocked || p.gliding) continue; taken.Clear(); foreach (var x in Royale.things.Values) { var d = x.pos - p.pos; if (d.x * d.x + d.z * d.z < 1.7f && Mathf.Abs(d.y) < 1.8f && !(x.by == p.id && t < x.at + 6) && Royale.Wants(p, x.item)) taken.Add(x); } foreach (var x in taken) if (Royale.Wants(p, x.item)) Take(p, x, p.held); }
+            nextTake = t + .12f; foreach (var p in G.players.Values) { if (!p.alive || p.knocked || p.gliding) continue; taken.Clear(); foreach (var x in Royale.things.Values) { var d = x.pos - p.pos; if (d.x * d.x + d.z * d.z < 1.7f && Mathf.Abs(d.y) < 1.8f && !(x.by == p.id && t < x.at + 6) && Royale.Wants(p, x.item) && (d.x * d.x + d.z * d.z < .3f || Royale.Reach(p.pos + Vector3.up * 1.3f, x.pos, null))) taken.Add(x); } foreach (var x in taken) if (Royale.Wants(p, x.item)) Take(p, x, p.held); }
         }
     }
     readonly List<Royale.Thing> taken = new List<Royale.Thing>(); readonly List<PlayerInfo> everyone = new List<PlayerInfo>();

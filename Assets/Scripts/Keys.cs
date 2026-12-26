@@ -10,8 +10,10 @@ public static class Keys {
     /// The wheel's two directions are ordinary keys here. KeyCode has nothing at 1 and 2.
     public const KeyCode WheelUp = (KeyCode)1, WheelDown = (KeyCode)2;
     public const int SLOTS = 2; const int CODES = 1024;
-    public class Info { public Act act; public string group, name; public bool hold; public KeyCode a, b; }
-    static Info I(Act act, string group, string name, KeyCode a, KeyCode b = KeyCode.None, bool hold = false) => new Info { act = act, group = group, name = name, a = a, b = b, hold = hold };
+    public class Info { public Act act; public string group, usual, royale; public string name => G.Royale && royale != null ? royale : usual; public bool hold; public KeyCode a, b; }
+    static Info I(Act act, string group, string name, KeyCode a, KeyCode b = KeyCode.None, bool hold = false) => new Info { act = act, group = group, usual = name, royale = InRoyale(act), a = a, b = b, hold = hold };
+    /// What a key does in the battle royale, where that's something else
+    static string InRoyale(Act a) { switch (a) { case Act.Crouch: return "Crouch, dive"; case Act.Fire: return "Shoot, bonk, drink"; case Act.Scope: return "Scope (snipers)"; case Act.Gun: return "First gun"; case Act.Wool: return "Second gun"; case Act.Frag: return "Bandages"; case Act.Smoke: return "Mini Shields"; case Act.Pearl: return "Big Shields"; case Act.SheepBomb: return "Things to throw"; case Act.Shop: return "Open, swap, help up"; default: return null; } }
     /// Crouch is C in a browser: Ctrl + W closes the page on Windows.
     /// In the order of Act. hold: it lasts as long as the key is down, so the wheel can't do it.
     public static readonly Info[] All = {

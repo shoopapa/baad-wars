@@ -255,7 +255,7 @@ public partial class PlayerCtl : MonoBehaviour {
         if (grappling && !hold) Drop();
         if (down && !grappling && me.items[(int)Item.Grapple] > 0 && Time.time > nextGrapple) {
             if (Physics.Raycast(cam.transform.position, cam.transform.forward, out var h, 45, MASK, QueryTriggerInteraction.Ignore)) {
-                hook = h.point; grappling = true; ropeLen = h.distance + .5f; Sfx.Play2D("grapple"); hookAt = Time.time; if (G.Royale) { rb.linearVelocity += (hook - cam.transform.position).normalized * Royale.HOOK_KICK + Vector3.up * 3; lastGround = -9; slideUntil = Time.time + .2f; }
+                StopUse(); hook = h.point; grappling = true; ropeLen = h.distance + .5f; Sfx.Play2D("grapple"); hookAt = Time.time; if (G.Royale) { rb.linearVelocity += (hook - cam.transform.position).normalized * Royale.HOOK_KICK + Vector3.up * 3; lastGround = -9; slideUntil = Time.time + .2f; }
             } else { nextGrapple = Time.time + .25f; Sfx.Play2D("nope"); }
         }
     }

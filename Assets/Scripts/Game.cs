@@ -19,7 +19,7 @@ public partial class Game : MonoBehaviour {
     readonly HashSet<int> dirty = new HashSet<int>(); readonly Dictionary<int, (int, float)> lastHit = new Dictionary<int, (int, float)>(); readonly Dictionary<int, float> shearAt = new Dictionary<int, float>();
     readonly float[] pileAmt = new float[32]; readonly int[] pileSent = new int[32]; float nextState, nextPile, overUntil, nextHunger; int eventIdx, botId = 1000;
     static readonly (float t, string name)[] Events = { (120, "Diamond Rush"), (240, "SHEEPOCALYPSE"), (420, "All beds explode"), (540, "Wolf Hour"), (99999, "nothing") };
-    static readonly string[] BotNames = { "Lamb Chop", "Baarry", "Ewe Tube", "Wooly Bully", "Ram Ranch", "Mutton Jeff", "Shorn", "Dolly 2", "Baabara", "Sheepish", "Fleece Lightning", "Ewegene", "Ramen", "Lambo", "Baa Rista", "Woolf" };
+    static readonly string[] BotNames = { "Lamb Chop", "Baarry", "Ewe Tube", "Wooly Bully", "Ram Ranch", "Mutton Jeff", "Shorn", "Dolly 2", "Baabara", "Sheepish", "Fleece Lightning", "Ewegene", "Ramen", "Lambo", "Baa Rista", "Woolf", "Ewenice", "Chop Suey", "Shear Khan", "Baarnaby", "Ewesain Bolt", "Kebaab", "Wool Smith", "Lana Del Ram", "Baaxter", "Merino Joe" };
 
     void Start() {
 #if UNITY_WEBGL

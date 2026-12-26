@@ -202,11 +202,11 @@ public partial class Bots : MonoBehaviour { // the battle royale's own brains ar
         return false;
     }
 
-    void StartLeap(PlayerInfo p, Brain b, Vector3 to) {
+    void StartLeap(PlayerInfo p, Brain b, Vector3 to, bool rope = true) {
         float d = (to - p.pos).magnitude;
         b.leaping = true; b.from = p.pos; b.to = to; b.leapT = 0; b.leapDur = Mathf.Max(.6f, d / 14f); b.leapH = 2f + d * .22f; b.vy = 0;
         p.grappling = true; p.hook = (p.pos + to) * .5f + Vector3.up * (b.leapH + 2f);
-        Sfx.Play("grapple", p.pos, .6f, Random.Range(.9f, 1.3f));
+        if (rope) Sfx.Play("grapple", p.pos, .6f, Random.Range(.9f, 1.3f));
     }
     Vector3 Leap(PlayerInfo p, Brain b, float dt) {
         b.leapT += dt / b.leapDur; float t = Mathf.Clamp01(b.leapT);
