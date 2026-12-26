@@ -74,7 +74,7 @@ public partial class PlayerCtl : MonoBehaviour {
         bool can = G.phase == Phase.Playing && !G.shopOpen;
         bool was = !released; released = UI.Paused;
         bool locked = can && !released; Keys.Grab(locked);
-        bool hands = G.phase == Phase.Playing && (alive ? !BodyShown && !Busy : watching != null); if (vmRoot.gameObject.activeSelf != hands) vmRoot.gameObject.SetActive(hands); // no giant bat in the lobby
+        bool hands = G.phase == Phase.Playing && (alive ? !BodyShown && !Busy : watching != null && !watching.knocked && !watching.gliding); if (vmRoot.gameObject.activeSelf != hands) vmRoot.gameObject.SetActive(hands); // no giant bat in the lobby
         var me = G.Me;
         active = locked && alive && me != null;
         if (!active || UI.WheelOpen) swallow = true; else if (!Keys.Held(Act.Fire)) swallow = false;
@@ -102,8 +102,8 @@ public partial class PlayerCtl : MonoBehaviour {
 
         if (me != null) {
             if (G.Royale) { Slots(me); UseKey(me); } else if (held != Item.Bat && me.items[(int)held] <= 0) Select(me.items[(int)lastGun] > 0 ? lastGun : BestGun(me));
-            if (me.emote >= 0 && (me.hp < emoteHp || grappling || (active && !UI.WheelOpen && (move != Vector2.zero || jumpHeld || Time.time < jumpUntil || Keys.Down(Act.Crouch) || Keys.Down(Act.Fire) || Keys.Down(Act.Grapple) || Keys.Down(Act.Scope) || Keys.Down(Act.Reload) || Keys.Down(Act.Bat) || Keys.Down(Act.Gun))))) Emotes.Stop();
-            emoteHp = me.hp; if (active && UI.WheelOpen) { charging = false; scoped = false; } else if (active && !Busy) { if (G.Royale) SelectRoyale(me); else SelectInput(me); GrappleInput(me); WeaponInput(); }
+            if (me.emote >= 0 && (me.hp < emoteHp || grappling || Down || (active && !UI.WheelOpen && (move != Vector2.zero || jumpHeld || Time.time < jumpUntil || Keys.Down(Act.Crouch) || Keys.Down(Act.Fire) || Keys.Down(Act.Grapple) || Keys.Down(Act.Scope) || Keys.Down(Act.Reload) || Keys.Down(Act.Bat) || Keys.Down(Act.Gun))))) Emotes.Stop();
+            emoteHp = me.hp; if (active && UI.WheelOpen) { charging = false; scoped = false; StopUse(); } else if (active && !Busy && helpAt < 0) { if (G.Royale) SelectRoyale(me); else SelectInput(me); GrappleInput(me); WeaponInput(); }
             else { charging = false; scoped = false; StopUse(); Drop(); }
         }
         UpdateReload();
@@ -239,6 +239,7 @@ public partial class PlayerCtl : MonoBehaviour {
             float along = Vector3.Dot(v, n); if (d >= ropeLen && along < 0) v -= n * along;
             v = Vector3.ClampMagnitude(v, G.Royale ? Royale.HOOK_MAX : 34);
         }
+        if (unhooked) { unhooked = false; if (G.Royale) v.y = Mathf.Min(v.y, Royale.HOOK_UP); } // or a yank up a tower throws you over it and to your death
         prevVy = v.y; rb.linearVelocity = v;
     }
     // Arena-style acceleration: cap limits only speed along the wish direction, which makes air strafing work
@@ -258,7 +259,7 @@ public partial class PlayerCtl : MonoBehaviour {
             } else { nextGrapple = Time.time + .25f; Sfx.Play2D("nope"); }
         }
     }
-    void Drop() { if (grappling) nextGrapple = G.Royale ? hookAt + Royale.HOOK_WAIT : Time.time + .3f; grappling = false; }
+    bool unhooked; void Drop() { unhooked |= grappling; if (grappling) nextGrapple = G.Royale ? hookAt + Royale.HOOK_WAIT : Time.time + .3f; grappling = false; }
 
     // ---------- weapons ----------
     public Item GunSlot => lastGun;
@@ -328,7 +329,7 @@ public partial class PlayerCtl : MonoBehaviour {
     void FireGun(GunStats g) {
         int hi = (int)held; mags[hi]--; nextFire[hi] = Time.time + 60 / g.rpm;
         Vector3 from = cam.transform.position, first = Vector3.zero; float spread = Spread(g);
-        var hits = new Dictionary<int, (float dmg, bool head, Vector3 dir)>(); var beds = new Dictionary<int, float>();
+        var hits = new Dictionary<int, (float dmg, bool head, Vector3 dir)>(); Dictionary<int, float> heads = null; var beds = new Dictionary<int, float>();
         for (int p = 0; p < g.pellets; p++) {
             Vector2 r = Random.insideUnitCircle * spread; Vector3 dir = cam.transform.rotation * Quaternion.Euler(r.y, r.x, 0) * Vector3.forward, end = from + dir * g.range;
             if (Physics.Raycast(from, dir, out var h, g.range, MASK, QueryTriggerInteraction.Ignore)) {
@@ -336,7 +337,7 @@ public partial class PlayerCtl : MonoBehaviour {
                 float dmg = g.dmg * Mathf.Lerp(1, low, h.distance / Mathf.Min(g.range, 100));
                 var av = h.collider.GetComponentInParent<Avatar3D>(); BedTag bed; SheepMob sheep;
                 if (av) {
-                    bool head = h.collider.name == "Head"; if (head) dmg *= g.head;
+                    bool head = h.collider.name == "Head"; if (head) dmg *= g.head; if (head && G.Royale && g.pellets > 1) { heads ??= new Dictionary<int, float>(); heads.TryGetValue(av.id, out float hd); heads[av.id] = hd + dmg; }
                     hits.TryGetValue(av.id, out var old); hits[av.id] = (old.dmg + dmg, old.head || head, dir);
                 } else if (bed = h.collider.GetComponentInParent<BedTag>()) { beds.TryGetValue(bed.team, out var o); beds[bed.team] = o + dmg * .35f; }
                 else if (sheep = h.collider.GetComponentInParent<SheepMob>()) sheep.Whack(dir * 5 + Vector3.up * 2);
@@ -344,7 +345,7 @@ public partial class PlayerCtl : MonoBehaviour {
             }
             if (p == 0) first = end;
         }
-        foreach (var k in hits) HitPlayer(k.Key, k.Value.dmg, k.Value.head, k.Value.dir);
+        foreach (var k in hits) { float hd = 0; heads?.TryGetValue(k.Key, out hd); if (hd > 0 && k.Value.dmg - hd > .5f) { Net.ToServer(Msg.Hit, k.Key, k.Value.dmg - hd, false, (int)held, k.Value.dir); HitPlayer(k.Key, hd, true, Vector3.zero); } else HitPlayer(k.Key, k.Value.dmg, k.Value.head, k.Value.dir); } // some of a shotgun's pellets in the head: a helmet only stops those
         foreach (var k in beds) HitBed(k.Key, k.Value);
         Vector3 muzzle = scoped ? cam.transform.TransformPoint(0, -.12f, .5f) : vmRoot.TransformPoint(0, .05f, .5f);
         Fx.Shot(held, FromGun(held, muzzle), first); Net.ToServer(Msg.Fire, hi, muzzle, first);

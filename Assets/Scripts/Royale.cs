@@ -7,7 +7,7 @@ public static class Royale {
     // ---------- balance: change it here ----------
     public const float GLIDE_HEIGHT = 58, GLIDE_FALL = 7, GLIDE_DIVE = 20, GLIDE_SPEED = 16, GLIDE_TIME = 30; // metres, metres per second; nobody floats longer than GLIDE_TIME
     public const float FALL_SAFE = 17, FALL_HURT = 5;                 // landing faster than this hurts this much per m/s: about 7 m up is free, 30 m is not
-    public const float HOOK_WAIT = 14, HOOK_KICK = 11, HOOK_PULL = 75, HOOK_MAX = 42, HOOK_TIME = 1.4f; // the grapple here: one hard yank, then a long wait
+    public const float HOOK_WAIT = 14, HOOK_KICK = 11, HOOK_PULL = 75, HOOK_MAX = 42, HOOK_TIME = 1.4f, HOOK_UP = 14; // the grapple here: one hard yank, then a long wait
     public const float DOWN_TIME = 40, HELP_TIME = 4, HELP_DIST = 3;  // seconds until a knocked sheep is gone, seconds to get it back up
     public const int DOWN_HP = 60, UP_HP = 30, BUCKET = 1, HELM = 3;  // helmets: how many headshots they take
     public const float HELMET_CAP = 60, SNIPER = .85f;                // a stopped headshot never does more than this; snipers don't kill from full health with one body shot
@@ -40,6 +40,10 @@ public static class Royale {
     public static bool InFog(Vector3 p) => FogDepth(p) > 0;
     public static bool Closing => Time.time >= from && Time.time < to;
     public static float Hurt => Stages[Mathf.Clamp(stage, 0, Stages.Length - 1)].hurt;
+
+    /// Nothing solid between you and it, so nobody helps or opens through a wall. Sheep don't count, and neither does the thing itself.
+    public static bool Reach(Vector3 eye, Vector3 at, Transform it) { foreach (float up in heights) { var d = at + Vector3.up * up - eye; int n = Physics.RaycastNonAlloc(eye, d.normalized, rays, Mathf.Max(0, d.magnitude - .3f), ~(1 << 2), QueryTriggerInteraction.Ignore); bool ok = true; for (int i = 0; i < n; i++) if (!rays[i].rigidbody && !(it && rays[i].transform.IsChildOf(it)) && !rays[i].collider.GetComponentInParent<Avatar3D>()) ok = false; if (ok) return true; } return false; }
+    static readonly float[] heights = { .45f, 1 }; static readonly RaycastHit[] rays = new RaycastHit[16];
 
     // ---------- what lies about ----------
     public class Thing { public int id, count, by; public Item item; public Vector3 pos; public float at; public GameObject go; public Transform spin; }
@@ -74,12 +78,12 @@ public static class Royale {
     public static int NewCrate(int i) => CRATE + i;
 
     // ---------- what everyone sees, every frame ----------
-    static Transform wall; static readonly List<Transform> eyes = new List<Transform>(); static float nextFar; static float fogNear, fogFar; static Color fogTint; static bool foggy;
+    static Transform wall; static readonly List<Transform> eyes = new List<Transform>(); static float nextFar, nextCough; static float fogNear, fogFar; static Color fogTint; static bool foggy;
     static readonly Color Purple = new Color(.42f, .3f, .55f);
     public static void Tick() {
         var c = PlayerCtl.I ? PlayerCtl.I.cam.transform : null; if (!c || stage < 0) return; float t = Time.time; var at = c.position;
         foreach (var p in G.players.Values) if (p.avatar) p.avatar.Royale(p);
-        bool far = t > nextFar; if (far) nextFar = t + .3f;
+        bool far = t > nextFar; if (far) nextFar = t + .3f; if (t > nextCough && G.Me != null && G.Me.alive && !G.Me.gliding && InFog(at)) { nextCough = t + 3; Sfx.Play2D("fog"); }
         foreach (var x in things.Values) { if (!x.go) continue; if (far) { bool near = (x.pos - at).sqrMagnitude < 70 * 70; if (x.go.activeSelf != near) x.go.SetActive(near); } if (x.go.activeSelf) { x.spin.localEulerAngles = new Vector3(0, t * 60 + x.id * 40, 0); x.spin.localPosition = Vector3.up * (.42f + Mathf.Sin(t * 2 + x.id) * .07f); } }
         foreach (var b in boxes.Values) if (b.crate && b.go) { float left = b.landAt - t; b.go.transform.position = b.pos + Vector3.up * Mathf.Max(0, left * 6); if (left <= 0 && b.yaw >= 0) { b.yaw = -1; RoyaleModels.Falling(b.go, false); Fx.Puff(b.pos + Vector3.up, Color.white, 20); } }
         // the wall, with somebody looking out of it
@@ -96,7 +100,7 @@ public static class Royale {
         for (int i = 0; i <= N; i++) { float a = i * 6.2832f / N; var p = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); v.Add(p); v.Add(p + Vector3.up * TOP); }
         for (int i = 0; i < N; i++) { int a = i * 2; tri.AddRange(new[] { a, a + 1, a + 2, a + 2, a + 1, a + 3, a, a + 2, a + 1, a + 2, a + 3, a + 1 }); } // both sides
         var m = new Mesh { name = "Fog" }; m.SetVertices(v); m.SetTriangles(tri, 0); m.normals = v.Select(p => Vector3.up).ToArray(); /* lit from above, the same all the way round */ m.RecalculateBounds();
-        foreach (var (size, high, a) in new[] { (1f, 1f, .28f), (1.012f, .28f, .3f), (1.024f, .13f, .34f), (1.036f, .06f, .34f) }) { /* thickest near the ground */ var o = Models.Root("Side", wall); o.transform.localScale = new Vector3(size, high, size); o.AddComponent<MeshFilter>().sharedMesh = m; o.AddComponent<MeshRenderer>().sharedMaterial = G.FadeMat(new Color(.74f, .5f, 1f, a)); }
+        foreach (var (size, high, a) in new[] { (1f, 1f, .28f), (1.012f, .5f, .3f), (1.024f, .37f, .34f), (1.036f, .3f, .34f) }) { /* thickest near the ground */ var o = Models.Root("Side", wall); o.transform.localScale = new Vector3(size, high, size); o.AddComponent<MeshFilter>().sharedMesh = m; o.AddComponent<MeshRenderer>().sharedMaterial = G.FadeMat(new Color(.74f, .5f, 1f, a)); }
         eyes.Clear(); for (int i = 0; i < 14; i++) { var e = Models.Root("Eyes", G.map.root).transform; foreach (int s in new[] { -1, 1 }) G.Prim(PrimitiveType.Sphere, e, new Vector3(s * .22f, 0, 0), new Vector3(.2f, .13f, .1f), new Color(1, .85f, .2f), false, new Vector3(0, 0, s * 20), 1.5f); eyes.Add(e); }
     }
     public static GameObject Show(Thing x) {
@@ -110,12 +114,12 @@ public partial class Game {
     int thingId, crates; float nextTake, nextFogHurt; readonly Dictionary<int, (int who, float since)> helping = new Dictionary<int, (int, float)>(); readonly Dictionary<int, int> downBy = new Dictionary<int, int>(); readonly Dictionary<int, float> glideUntil = new Dictionary<int, float>(), usingSince = new Dictionary<int, float>();
     /// Puts everyone in a team that exists and has room. Friends end up together unless they pick otherwise.
     void FitRoyale() {
-        var r = BattleRules.Next; var people = G.players.Values.Where(p => !p.bot).OrderBy(p => p.id).ToList(); int teams = Royale.TeamsFor(r, people.Count); if (teams != G.royaleTeams) { G.royaleTeams = teams; SendPhase(); }
+        var r = BattleRules.Next; var people = G.players.Values.Where(p => !p.bot).OrderBy(p => p.id).ToList(); int teams = Royale.TeamsFor(r, people.Count); if (r.SquadSize > 1 && people.Count >= teams * r.SquadSize) teams = Mathf.Min(teams + 1, G.MAX_TEAMS); /* every place taken: a spare team, or nobody could swap */ if (teams != G.royaleTeams) { G.royaleTeams = teams; SendPhase(); }
         var n = new int[teams]; foreach (var p in people) { int t = p.team; if (t < 0 || t >= teams || n[t] >= r.SquadSize) t = System.Array.FindIndex(n, x => x < r.SquadSize); n[t]++; if (t != p.team) { p.team = t; SendPlayer(p); } }
     }
     /// The circles, the chests, the loot and everybody in the air above it all.
     void BeginRoyale() {
-        thingId = crates = 0; nextTake = nextFogHurt = 0; helping.Clear(); downBy.Clear(); glideUntil.Clear(); usingSince.Clear();
+        thingId = crates = 0; zoneAgain = Time.time + 6; nextTake = nextFogHurt = 0; helping.Clear(); downBy.Clear(); glideUntil.Clear(); usingSince.Clear();
         float r = Mathf.Min(Royale.StartRadius(G.players.Count), G.map.radius); var c = Random.insideUnitCircle * (G.map.radius - r); var mid = new Vector3(c.x, 0, c.y); Royale.c1 = mid; Royale.r1 = r; NextFog(0);
         foreach (var p in G.map.loot) if (!Royale.InFog(p)) { var (item, n) = Royale.OnFloor(); Drop(item, n, p); }
         var order = Enumerable.Range(0, G.TeamCount).OrderBy(_ => Random.value).ToList(); float turn = Random.value * 360;
@@ -130,7 +134,7 @@ public partial class Game {
         var s = Royale.Stages[stage]; float pace = BattleRules.Now.StormPace, first = stage == 0 ? Royale.r1 : fogFirst; fogFirst = first; float r = first * s.size; var j = Random.insideUnitCircle * Mathf.Max(0, Royale.r1 - r) * .9f; var next = Royale.c1 + new Vector3(j.x, 0, j.y);
         Net.ToAll(Msg.Zone, stage, Royale.c1, Royale.r1, next, r, s.wait * pace, s.shrink * pace);
     }
-    float fogFirst;
+    float fogFirst, zoneAgain;
     void Drop(Item item, int count, Vector3 pos, int by = -1) => Net.ToAll(Msg.LootAdd, thingId++, (int)item, count, pos, by);
     /// Puts things in a ring around a spot, on whatever is under it.
     void Scatter(List<(Item, int)> l, Vector3 mid, float size, int by, float turn = 0, float arc = 360) {
@@ -154,19 +158,21 @@ public partial class Game {
                 if (i == (int)Item.Bandage) p.hp = Mathf.Min(100, p.hp + 25); else p.shield = i == (int)Item.Mini ? Mathf.Min(50, p.shield + 25) : Mathf.Min(100, p.shield + 50); return true; }
             case Msg.Loot: { int id = k.I(); var old = (Item)k.I(); if (Royale.things.TryGetValue(id, out var x) && (x.pos - p.pos).magnitude < 5) Take(p, x, old); return true; }
             case Msg.OpenChest: { if (Royale.boxes.TryGetValue(k.I(), out var b) && !b.open && (b.pos - p.pos).magnitude < 5 && Time.time >= b.landAt) OpenBox(b); return true; }
-            case Msg.Revive: { int id = k.I(); bool on = k.B(); var v = P(id); if (on && v != null && v.knocked && v.team == p.team && (v.pos - p.pos).magnitude < Royale.HELP_DIST + 1) helping[p.id] = (id, Time.time); else helping.Remove(p.id); return true; }
+            case Msg.Revive: { int id = k.I(); bool on = k.B(); var v = P(id); if (on && v != null && v.knocked && v.team == p.team && (v.pos - p.pos).magnitude < Royale.HELP_DIST + 1) helping[p.id] = (id, Time.time); else StopHelp(p.id); return true; }
         }
         return false;
     }
+    void StopHelp(int id) { if (helping.TryGetValue(id, out var h)) { helping.Remove(id); if (P(h.who) != null) dirty.Add(h.who); } } // tells everyone how long they really have left
+    bool Helped(int id) { foreach (var h in helping.Values) if (h.who == id) return true; return false; }
     void OpenBox(Royale.Box b) { Net.ToAll(Msg.Chest, b.id); Scatter(Royale.InBox(b.crate).ToList(), b.pos, b.crate ? 2 : 1.3f, -1, b.crate ? 0 : b.yaw, b.crate ? 360 : 110); }
     void Take(PlayerInfo p, Royale.Thing x, Item old) {
-        int i = (int)x.item;
+        int i = (int)x.item, n = 1;
         if (Royale.Wants(p, x.item)) {
             if (Royale.Hat(x.item)) { if (p.helmet > 0 && p.hat > 0 && p.helmet == Royale.HatHits(p.hat)) Drop(p.hat == 1 ? Item.Bucket : Item.Helm, 1, x.pos, p.id); p.hat = Royale.HatOf(x.item); p.helmet = Royale.HatHits(p.hat); }
-            else { int n = Mathf.Min(x.count, Royale.Cap(x.item) - p.items[i]); p.items[i] += n; if (n < x.count) Drop(x.item, x.count - n, x.pos, p.id); }
+            else { n = Mathf.Min(x.count, Royale.Cap(x.item) - p.items[i]); p.items[i] += n; if (n < x.count) Drop(x.item, x.count - n, x.pos, p.id); }
         } else if (Royale.Swaps(p, x.item)) { if (G.Gun(old) == null || p.items[(int)old] == 0) for (int g = 0; g < G.ITEMS; g++) if (p.items[g] > 0 && G.Gun((Item)g) != null) { old = (Item)g; break; } p.items[(int)old] = 0; p.items[i] = 1; Drop(old, 1, x.pos, p.id); }
         else return;
-        Net.ToAll(Msg.LootGone, x.id, p.id); dirty.Add(p.id);
+        Net.ToAll(Msg.LootGone, x.id, p.id, n); dirty.Add(p.id);
     }
     /// Shield first, a helmet for the head, and squadmates get knocked down instead of out. True: nobody died of it here, or it's been dealt with.
     void HurtRoyale(PlayerInfo v, float dmg, PlayerInfo by, string how, bool head) {
@@ -188,20 +194,21 @@ public partial class Game {
 
     void TickRoyale() {
         float t = Time.time, el = t - G.matchStart; if (Royale.stage < 0) return;
+        if (t > zoneAgain) { zoneAgain = 1e9f; if (Royale.stage == 0) Net.ToAll(Msg.Zone, 0, Royale.c0, Royale.r0, Royale.c1, Royale.r1, Royale.from - t, Royale.to - Royale.from); } // friends were still building the map the first time, so their clocks ran late
         if (t >= Royale.to && Royale.stage + 1 < Royale.Stages.Length) { NextFog(Royale.stage + 1); }
         if (el > Royale.CrateAt(crates)) { var spots = G.map.nodes.Where(n => { var d = n - Royale.c1; d.y = 0; return d.magnitude < Mathf.Max(Royale.r1 * .8f, 6); }).ToList(); if (spots.Count == 0) spots.Add(new Vector3(Royale.c1.x, G.map.height(Royale.c1.x, Royale.c1.z), Royale.c1.z)); Net.ToAll(Msg.Crate, Royale.NewCrate(crates), spots[Random.Range(0, spots.Count)], 12f); crates++; Shout("SUPPLY DROP! Follow the parachute", 4); }
-        if (t > nextFogHurt) { nextFogHurt = t + 1; foreach (var p in G.players.Values.ToList()) if (p.alive && !p.gliding && Royale.InFog(p.pos)) Damage(p, Royale.Hurt, null, "fog"); }
+        if (t > nextFogHurt) { nextFogHurt = t + 1; everyone.Clear(); everyone.AddRange(G.players.Values); foreach (var p in everyone) if (p.alive && !p.gliding && Royale.InFog(p.pos)) Damage(p, Royale.Hurt, null, "fog"); }
         if (G.phase != Phase.Playing) return;
-        foreach (var p in G.players.Values.ToList()) {
+        everyone.Clear(); everyone.AddRange(G.players.Values); foreach (var p in everyone) {
             if (p.gliding && glideUntil.TryGetValue(p.id, out float g) && t > g) { p.gliding = false; p.invulnUntil = t + 1; dirty.Add(p.id); }
-            if (p.alive && p.knocked) { if (helping.Values.Any(h => h.who == p.id)) p.bleedAt += Time.deltaTime; else if (t > p.bleedAt) { Kill(p, KnockedBy(p), "bled wool"); if (G.phase != Phase.Playing) return; } } // the clock stands still while someone helps
+            if (p.alive && p.knocked) { if (Helped(p.id)) p.bleedAt += Time.deltaTime; else if (t > p.bleedAt) { Kill(p, KnockedBy(p), "bled wool"); if (G.phase != Phase.Playing) return; } } // the clock stands still while someone helps
         }
-        foreach (var h in helping.ToList()) { var m = P(h.Key); var v = P(h.Value.who); if (m == null || v == null || !m.alive || m.knocked || !v.alive || !v.knocked || (m.pos - v.pos).magnitude > Royale.HELP_DIST + 1) { helping.Remove(h.Key); continue; } if (t < h.Value.since + Royale.HELP_TIME) continue; helping.Remove(h.Key); v.knocked = false; v.hp = Royale.UP_HP; downBy.Remove(v.id); lastHit.Remove(v.id); dirty.Add(v.id); Net.ToAll(Msg.Bonk, v.id, 5); Feed($"{Tag(m)} got {Tag(v)} back on their hooves"); }
+        if (helping.Count > 0) foreach (var h in helping.ToList()) { var m = P(h.Key); var v = P(h.Value.who); if (m == null || v == null || !m.alive || m.knocked || !v.alive || !v.knocked || (m.pos - v.pos).magnitude > Royale.HELP_DIST + 1) { StopHelp(h.Key); continue; } if (t < h.Value.since + Royale.HELP_TIME) continue; helping.Remove(h.Key); v.knocked = false; v.hp = Royale.UP_HP; downBy.Remove(v.id); lastHit.Remove(v.id); dirty.Add(v.id); Net.ToAll(Msg.Bonk, v.id, 5); Feed($"{Tag(m)} got {Tag(v)} back on their hooves"); }
         if (t > nextTake) {
             nextTake = t + .12f; foreach (var p in G.players.Values) { if (!p.alive || p.knocked || p.gliding) continue; taken.Clear(); foreach (var x in Royale.things.Values) { var d = x.pos - p.pos; if (d.x * d.x + d.z * d.z < 1.7f && Mathf.Abs(d.y) < 1.8f && !(x.by == p.id && t < x.at + 6) && Royale.Wants(p, x.item)) taken.Add(x); } foreach (var x in taken) if (Royale.Wants(p, x.item)) Take(p, x, p.held); }
         }
     }
-    readonly List<Royale.Thing> taken = new List<Royale.Thing>();
+    readonly List<Royale.Thing> taken = new List<Royale.Thing>(); readonly List<PlayerInfo> everyone = new List<PlayerInfo>();
     /// Who hurt them in the last few seconds, or -1
     public int HitBy(int id) => lastHit.TryGetValue(id, out var h) && Time.time - h.Item2 < 4 ? h.Item1 : -1;
     public void TestDrop(Item i, int n, Vector3 at) => Drop(i, n, at); public void TestHurt(PlayerInfo v, float dmg, PlayerInfo by, string how, bool head = false) => Damage(v, dmg, by, how, head); public void TestFog(int stage) => NextFog(stage);
@@ -210,10 +217,10 @@ public partial class Game {
     void ClientRoyale(Msg m, Pk k) {
         if (G.map == null) return; var me = G.Me;
         switch (m) {
-            case Msg.Zone: { int s = k.I(); Royale.c0 = k.V(); Royale.r0 = k.F(); Royale.c1 = k.V(); Royale.r1 = k.F(); Royale.from = Time.time + k.F(); Royale.to = Royale.from + k.F(); Royale.stage = s; if (s > 0) { Sfx.Play2D("howl"); break; }
+            case Msg.Zone: { int s = k.I(); bool again = s == Royale.stage; Royale.c0 = k.V(); Royale.r0 = k.F(); Royale.c1 = k.V(); Royale.r1 = k.F(); Royale.from = Time.time + k.F(); Royale.to = Royale.from + k.F(); Royale.stage = s; if (again) break; if (s > 0) { Sfx.Play2D("howl"); break; }
                 for (int i = 0; i < G.map.chests.Count; i++) if (!Royale.InFog(G.map.chests[i])) { var b = new Royale.Box { id = i, pos = G.map.chests[i], yaw = i < G.map.chestYaw.Count ? G.map.chestYaw[i] : 0, go = RoyaleModels.Chest(G.map.root) }; b.go.transform.SetPositionAndRotation(b.pos, Quaternion.Euler(0, b.yaw, 0)); Royale.boxes[i] = b; } break; }
             case Msg.LootAdd: { var x = new Royale.Thing { id = k.I(), item = (Item)k.I(), count = k.I(), pos = k.V(), by = k.I(), at = Time.time }; x.go = Royale.Show(x); Royale.things[x.id] = x; break; }
-            case Msg.LootGone: { int id = k.I(), who = k.I(); if (!Royale.things.TryGetValue(id, out var x)) break; Royale.things.Remove(id); if (x.go) Destroy(x.go); if (who == G.myId) { Sfx.Play2D("loot"); UI.I.Got(x.item, x.count); } break; }
+            case Msg.LootGone: { int id = k.I(), who = k.I(), n = k.I(); if (!Royale.things.TryGetValue(id, out var x)) break; Royale.things.Remove(id); if (x.go) Destroy(x.go); if (who == G.myId) { Sfx.Play2D("loot"); UI.I.Got(x.item, n); } break; }
             case Msg.Chest: { if (Royale.boxes.TryGetValue(k.I(), out var b)) { b.open = true; RoyaleModels.Open(b.go); Sfx.Play("chest", b.pos); Fx.Puff(b.pos + Vector3.up * .8f, new Color(1, .85f, .3f), 14); } break; }
             case Msg.Crate: { int id = k.I(); var pos = k.V(); float fall = k.F(); var b = new Royale.Box { id = id, pos = pos, crate = true, landAt = Time.time + fall, go = RoyaleModels.Crate(G.map.root) }; b.go.transform.position = pos + Vector3.up * fall * 6; RoyaleModels.Falling(b.go, true); Royale.boxes[id] = b; Sfx.Play2D("crate"); break; }
             case Msg.Bonk: { int id = k.I(), what = k.I(); if (!G.players.TryGetValue(id, out var p)) break; var at = p.pos + Vector3.up * 1.6f; bool mine = id == G.myId; if (what == 5 && mine) { PlayerCtl.I.GotUp(); }

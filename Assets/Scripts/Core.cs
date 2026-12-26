@@ -108,7 +108,7 @@ public static class G {
         { Item.Sniper,  new GunStats{dmg=110,rpm=42,reload=3f,spread=.02f,moveSpread=9f,kick=5f,mag=5,zoom=4f} },
         { Item.Cannon,  new GunStats{dmg=50,rpm=140,reload=2f,spread=.3f,moveSpread=2.5f,kick=3.2f,mag=7,head=2f} },
         { Item.Ewezi,   new GunStats{dmg=13,rpm=1150,reload=1.6f,spread=1.5f,moveSpread=.9f,kick=.45f,mag=32,auto=true,head=1.8f,range=120} },
-        { Item.Ram,     new GunStats{dmg=41,rpm=400,reload=2.7f,spread=.3f,moveSpread=4f,kick=1.6f,mag=20,auto=true,head=2.5f} },
+        { Item.Ram,     new GunStats{dmg=46,rpm=450,reload=2.5f,spread=.25f,moveSpread=4f,kick=1.35f,mag=25,auto=true,head=2.5f} },
         { Item.Shears,  new GunStats{dmg=60,rpm=130,reload=2.6f,spread=.05f,moveSpread=6f,kick=2.4f,mag=10,zoom=3f,head=2.2f} },
     };
     public static readonly MeleeTier[] Melee = { // index = tier - 1; the player's tier is items[Item.Bat]

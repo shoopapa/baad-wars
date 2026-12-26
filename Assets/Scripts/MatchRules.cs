@@ -12,7 +12,7 @@ public class BattleRules {
             ("None", "Only people. Teams without any sit this one out", "no bots"), ("Teams of 1", "Bots join teams that have nobody", "teams of 1"), ("Teams of 2", "Bots fill every team up to 2. People count too", "teams of 2"),
             ("Teams of 3", "Bots fill every team up to 3. People count too", "teams of 3"), ("Teams of 4", "Bots fill every team up to 4. People count too", "teams of 4") } },
         new Opt { id = "skill", name = "Bot skill", normal = 1, royale = true, picks = new[] {
-            ("Easy", "Slow, clumsy and bad at aiming", "easy bots"), ("Normal", "As baad as always", "normal bots"), ("Hard", "Quick, sharp and after your bed", "hard bots"), ("Ewe're dead", "Not fair, on purpose", "unfair bots") } },
+            ("Easy", "Slow, clumsy and bad at aiming", "easy bots"), ("Normal", "As baad as always", "normal bots"), ("Hard", "Quick, sharp and out to get ewe", "hard bots"), ("Ewe're dead", "Not fair, on purpose", "unfair bots") } },
         new Opt { id = "respawn", name = "Respawn time", normal = 1, picks = new[] {
             ("2 seconds", "Blink and you're back", "2 s respawn"), ("5 seconds", "The usual wait", "5 s respawn"), ("10 seconds", "Dying hurts", "10 s respawn") } },
         new Opt { id = "bed", name = "Beds", normal = 1, picks = new[] {

@@ -14,10 +14,10 @@ public partial class Bots {
         list.Clear(); list.AddRange(G.players.Values); if (Royale.stage < 0) return; if (cells == null) StartCoroutine(MapOut());
         float dt = Mathf.Min(Time.deltaTime, .05f), now = Time.time; walker++;
         foreach (var p in list) {
-            if (!p.bot) continue; if (!p.alive) { p.grappling = false; continue; }
+            if (!p.bot) continue; if (!p.alive) { p.grappling = false; if (plans.TryGetValue(p.id, out var gone)) gone.helpAt = gone.healAt = -1; continue; }
             if (!brains.TryGetValue(p.id, out var b)) brains[p.id] = b = new Brain { throwAt = now + Random.Range(S(p).first0, S(p).first1) + 20, stuckAt = now }; if (!plans.TryGetValue(p.id, out var q)) plans[p.id] = q = new Plan { movedAt = now };
             p.crouch = p.knocked; p.grappling = false; if (p.gliding) { Glide(p, q, dt); continue; }
-            if (p.knocked) { p.held = Item.Bat; Settle(p, b, dt); Crawl(p, dt); continue; }
+            if (p.knocked) { q.helpAt = q.healAt = -1; q.want = false; b.leaping = false; p.held = Item.Bat; Settle(p, b, dt); Crawl(p, dt); continue; }
             if (p.pos.y < G.map.voidY) { Net.ServerFrom(p.id, Msg.Fell); continue; }
             if (now >= b.scanAt) { b.scanAt = now + .2f + Random.value * .05f; Scan(p, b); }
             if (now >= q.thinkAt) { q.thinkAt = now + Random.Range(.35f, .6f); Decide(p, b, q); }
@@ -79,7 +79,7 @@ public partial class Bots {
     static Item Worst(PlayerInfo p) { var w = Item.Bat; for (int i = 1; i < G.ITEMS; i++) if (p.items[i] > 0 && G.Gun((Item)i) != null && (w == Item.Bat || Power((Item)i) < Power(w))) w = (Item)i; return w; }
     static bool Better(PlayerInfo p, Item i) => Royale.Swaps(p, i) && Power(i) > Power(Worst(p)) + .3f;
     /// Somewhere to stand that will still be fine in a while
-    Vector3 Spot(PlayerInfo p) { var best = Royale.c1; float bd = 1e9f; for (int i = 0; i < 10; i++) { Vector3 n; if (G.map.nodes.Count > 0 && Royale.r1 > 25) n = G.map.nodes[Random.Range(0, G.map.nodes.Count)]; else { var c = Random.insideUnitCircle * Royale.r1 * .7f; n = Royale.c1 + new Vector3(c.x, 0, c.y); } if (Flat(n - Royale.c1).magnitude > Royale.r1 * .85f) continue; float d = Flat(n - p.pos).magnitude * Random.Range(.6f, 1.4f); if (d > 6 && d < bd) { bd = d; best = n; } } return best; }
+    Vector3 Spot(PlayerInfo p) { var best = Royale.c1; best.y = G.map.height(best.x, best.z); float bd = 1e9f; for (int i = 0; i < 10; i++) { Vector3 n; if (G.map.nodes.Count > 0 && Royale.r1 > 25) n = G.map.nodes[Random.Range(0, G.map.nodes.Count)]; else { var c = Random.insideUnitCircle * Royale.r1 * .7f; n = Royale.c1 + new Vector3(c.x, 0, c.y); n.y = G.map.height(n.x, n.z); } if (Flat(n - Royale.c1).magnitude > Royale.r1 * .85f) continue; float d = Flat(n - p.pos).magnitude * Random.Range(.6f, 1.4f); if (d > 6 && d < bd) { bd = d; best = n; } } return best; }
     void Head(Plan q, Vector3 to, int why, bool hurry) { q.goal = to; q.why = why; q.hurry = hurry; q.want = true; q.path.Clear(); q.at = 0; q.pathAt = 0; }
 
     // ---------- walking ----------

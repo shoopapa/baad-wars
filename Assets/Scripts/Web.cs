@@ -46,7 +46,7 @@ public partial class UI {
     public void WebStart() { if (!Web.Hosted) return; menu = "battle"; var n = Web.Name; if (n == "") return; playerName = n.Length > 16 ? n.Substring(0, 16) : n; SaveName(); Net.Join("", playerName); }
 
     void WebBattlePage() {
-        BackBtn(); Title(82, "BAAD WARS", 60, Pink); float x = W / 2 - 410; const float y0 = 170;
+        BackBtn(); Title(82, hosting == Mode.Royale ? "BAAD ROYALE" : "BAAD WARS", 60, Pink); float x = W / 2 - 410; const float y0 = 170;
         Box(new Rect(x, y0, 400, 350), Panel); Txt(new Rect(x + 24, y0 + 16, 350, 30), "YOUR SILLY NAME", 20, Color.white, TextAnchor.MiddleLeft); playerName = Field(new Rect(x + 24, y0 + 50, 352, 48), playerName, 16);
         if (Web.Hosted) {
             if (Btn(new Rect(x + 24, y0 + 120, 352, 104), "JOIN THE GAME", Go, 36, !Net.Joining)) { SaveName(); Net.Join("", playerName); }

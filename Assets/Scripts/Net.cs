@@ -151,6 +151,7 @@ public static class Net {
                 var pk = new Pk(q.Item3); string nm = null, ver = null; try { nm = pk.S(); ver = pk.S(); } catch { }
                 if (ver != Loader.Version.ToString()) { if (q.Item1.web) Dismiss(q.Item1, "The host has another version. Reload this page"); else q.Item1.Kill(); } // different build: they need to update first
                 else if (G.phase != Phase.Lobby) { Debug.Log("Net: turned someone away, not in the lobby"); Dismiss(q.Item1, STARTED); }
+                else if (G.Royale && Friends >= G.MAX_TEAMS - 1) Dismiss(q.Item1, "That barn is full");
                 else { q.Item1.id = nextId++; q.Item1.key = BitConverter.ToUInt32(Guid.NewGuid().ToByteArray(), 0) | 1; if (udp != null && !q.Item1.web) q.Item1.Send(Frame(Msg.Link, Pk.Enc(new object[] { (int)q.Item1.key }))); Sync.Everyone = 5; Game.I.ServerJoin(q.Item1.id, nm); }
             } }
             else if (q.Item2 == Msg.State) Sync.FromFriend(q.Item1.id, q.Item1.clock, q.Item3, 0, q.Item3.Length);

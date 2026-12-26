@@ -305,7 +305,7 @@ public partial class Avatar3D : MonoBehaviour {
         a.Refresh(p); return a;
     }
     // for whoever is spectating this player
-    public Vector3 Eye => transform.position + Vector3.up * Mathf.Lerp(PlayerCtl.EYE, PlayerCtl.LOW_EYE, Mathf.SmoothStep(0, 1, duck)); public Quaternion View => Quaternion.Euler(Mathf.Clamp(pitch, -89.5f, 89.5f), yaw, 0); public float Speed => speed;
+    public Vector3 Eye => transform.position + Vector3.up * Mathf.Lerp(PlayerCtl.EYE, PlayerCtl.LOW_EYE, Mathf.Max(down, Mathf.SmoothStep(0, 1, duck))); public Quaternion View => Quaternion.Euler(Mathf.Clamp(pitch, -89.5f, 89.5f), yaw, 0); public float Speed => speed;
     static readonly List<Renderer> rends = new List<Renderer>();
     /// Looking out of their eyes: don't draw the inside of their head. Colliders stay, the host's bots still need to see them.
     public void Hide(bool h) { if (!vis) return; vis.GetComponentsInChildren(true, rends); foreach (var r in rends) if (r.forceRenderingOff != h) r.forceRenderingOff = h; }

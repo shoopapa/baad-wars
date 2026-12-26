@@ -7,7 +7,7 @@ public partial class UI {
     static readonly string[] Tags = { "Protect the bed. Trust no ewe.", "Now with 40% more wool", "Legally distinct farm violence", "Ewe are going to lose", "Shear skill required" };
     static readonly (Mode mode, string name, string blurb, string players, Color color)[] Modes = {
         (Mode.Battle, "BAAD WARS", "Guard your bed, break theirs, last flock standing.", "WITH FRIENDS OR BOTS", new Color(.85f, .3f, .35f)),
-        (Mode.Royale, "BAAD ROYALE", "One valley, one castle, fog full of wolves. Last sheep standing gets the crown.", "SOLO, DUOS OR SQUADS", new Color(.5f, .35f, .7f)),
+        (Mode.Royale, "BAAD ROYALE", "Loot the valley, mind the fog. Last flock gets the crown.", "SOLO, DUOS OR SQUADS", new Color(.5f, .35f, .7f)),
         (Mode.Campaign, "CAMPAIGN", "Something is wrong on the farm.", "STORY", new Color(.25f, .5f, .75f)),
     };
     string menu = "main"; float menuAt; readonly RenderTexture[] art = new RenderTexture[3]; Mode hosting = Mode.Battle; // which mode the page with the HOST button is for

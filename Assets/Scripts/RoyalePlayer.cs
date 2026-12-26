@@ -31,7 +31,8 @@ public partial class PlayerCtl {
             if (G.Gun(held) != null && me.items[(int)held] <= 0 || held == Item.Bat && slots[1 - s] == Item.Bat) Select(g); // swapped, or your first one
         }
         if (me.items[(int)lastThrow] <= 0) for (var i = Item.Frag; i <= Item.SheepBomb; i++) if (me.items[(int)i] > 0) { lastThrow = i; break; }
-        if (held != Item.Bat && me.items[(int)held] <= 0) Select(slots[0] != Item.Bat ? slots[0] : slots[1]);
+        if (gliding && !me.gliding) TouchDown(0); // the host says that was long enough
+        if (held != Item.Bat && me.items[(int)held] <= 0) { swallow = true; /* that click was for the potion, not for the gun */ Select(slots[0] != Item.Bat ? slots[0] : slots[1]); }
     }
     void SelectRoyale(PlayerInfo me) {
         bool Has(Item i) => i != Item.Bat && me.items[(int)i] > 0; if (useAt >= 0 && !Royale.Heals(held)) StopUse();
@@ -55,9 +56,9 @@ public partial class PlayerCtl {
         var at = transform.position; if (Time.time > nextLook) {
             nextLook = Time.time + .06f; canHelp = null; canOpen = null; canSwap = null; float best = Royale.HELP_DIST;
             if (!Busy) {
-                foreach (var p in G.players.Values) if (p != me && p.team == me.team && p.alive && p.knocked) { float d = (p.pos - at).magnitude; if (d < best) { best = d; canHelp = p; } }
-                if (canHelp == null) { best = 2.8f; foreach (var b in Royale.boxes.Values) { float d = (b.pos - at).magnitude; if (!b.open && Time.time > b.landAt && d < best) { best = d; canOpen = b; } } }
-                if (canHelp == null && canOpen == null) { best = .75f; foreach (var x in Royale.things.Values) { var to = x.pos + Vector3.up * .4f - cam.transform.position; if ((x.pos - at).sqrMagnitude > 9 || !Royale.Swaps(me, x.item)) continue; float dot = Vector3.Dot(to.normalized, cam.transform.forward); if (dot > best) { best = dot; canSwap = x; } } }
+                foreach (var p in G.players.Values) if (p != me && p.team == me.team && p.alive && p.knocked) { float d = (p.pos - at).magnitude; if (d < best && Royale.Reach(cam.transform.position, p.pos, null)) { best = d; canHelp = p; } }
+                if (canHelp == null) { best = 2.8f; foreach (var b in Royale.boxes.Values) { float d = (b.pos - at).magnitude; if (!b.open && Time.time > b.landAt && d < best && Royale.Reach(cam.transform.position, b.pos, b.go ? b.go.transform : null)) { best = d; canOpen = b; } } }
+                if (canHelp == null && canOpen == null) { best = .75f; foreach (var x in Royale.things.Values) { var to = x.pos + Vector3.up * .4f - cam.transform.position; if ((x.pos - at).sqrMagnitude > 9 || !Royale.Swaps(me, x.item)) continue; float dot = Vector3.Dot(to.normalized, cam.transform.forward); if (dot > best && Royale.Reach(cam.transform.position, x.pos, null)) { best = dot; canSwap = x; } } }
             }
         }
         bool held_ = active && !UI.WheelOpen && Keys.Held(Act.Shop), down = active && !UI.WheelOpen && Keys.Down(Act.Shop);
