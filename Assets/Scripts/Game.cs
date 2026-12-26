@@ -2,19 +2,19 @@
 using System.Collections.Generic; using System.Linq;
 using UnityEngine;
 
-public class Game : MonoBehaviour {
+public partial class Game : MonoBehaviour {
     public static Game I; float startedAt, nextUpdateCheck; bool healthy;
     public const int BOTS_WON = -2; // G.winner when every human is out
-    const float OVER_TIME = 23; readonly int[] placed = new int[4]; readonly HashSet<int> ready = new HashSet<int>(); // the end screen
+    const float OVER_TIME = 23; readonly int[] placed = new int[G.MAX_TEAMS]; readonly HashSet<int> ready = new HashSet<int>(); // the end screen
     const float SPAWN_INVULN = 3f, BED_REST = 3f; const int BED_HEAL = 10; // beds heal this much every half second once nobody has hit them for BED_REST
     const float BED_TOUGH = .5f; // share of every player and bot hit that a bed actually takes. What the host can change (respawn time, bed strength, money, events...) is in MatchRules.cs
-    readonly float[] bedHealAt = new float[4], bedOwed = new float[4]; // bedOwed: fractions of damage waiting to add up to a whole point
+    readonly float[] bedHealAt = new float[G.MAX_TEAMS], bedOwed = new float[G.MAX_TEAMS]; // bedOwed: fractions of damage waiting to add up to a whole point
     // Entry point, called by Loader (also after an update is swapped in live)
     public static void Boot() { var o = new GameObject("Game"); DontDestroyOnLoad(o); I = o.AddComponent<Game>(); o.AddComponent<UI>(); if (!Web.On) o.AddComponent<Updates>(); }
 
     readonly Dictionary<Vector3Int, GameObject> blocks = new Dictionary<Vector3Int, GameObject>(); readonly Dictionary<Vector3Int, float> blockHp = new Dictionary<Vector3Int, float>(); readonly Dictionary<Vector3Int, int> blockTeam = new Dictionary<Vector3Int, int>();
-    readonly int[] shownWool = new int[4]; // Tough Wool level the placed blocks are drawn at
-    readonly GameObject[] beds = new GameObject[4]; public readonly Dictionary<int, Pile> piles = new Dictionary<int, Pile>(); int builtMap = -1; bool builtSky; // builtSky: only the light, no map
+    readonly int[] shownWool = new int[G.MAX_TEAMS]; // Tough Wool level the placed blocks are drawn at
+    readonly GameObject[] beds = new GameObject[G.MAX_TEAMS]; public readonly Dictionary<int, Pile> piles = new Dictionary<int, Pile>(); int builtMap = -1; bool builtSky; // builtSky: only the light, no map
     // server only
     readonly HashSet<int> dirty = new HashSet<int>(); readonly Dictionary<int, (int, float)> lastHit = new Dictionary<int, (int, float)>(); readonly Dictionary<int, float> shearAt = new Dictionary<int, float>();
     readonly float[] pileAmt = new float[32]; readonly int[] pileSent = new int[32]; float nextState, nextPile, overUntil, nextHunger; int eventIdx, botId = 1000;
@@ -35,6 +35,10 @@ public class Game : MonoBehaviour {
         for (int i = 0; i < a.Length; i++) {
             if (a[i] == "-shots") StartCoroutine(Shots(a[i + 1]));
             if (Loader.Swapped) continue;
+            if (a[i] == "-autoroyale") { Net.Host("Host", Mode.Royale); BattleRules.Next = BattleRules.Parse(a[i + 1]); Net.ToServer(Msg.SetRules, a[i + 1]); Net.ToServer(Msg.Start, true); } // -autoroyale squad=2,flock=2
+            if (a[i] == "-royalelobby") { Net.Host("Host", Mode.Royale); Net.ToServer(Msg.SetRules, a[i + 1]); }
+            if (a[i] == "-testroyalenet") StartCoroutine(GetComponent<UI>().TestRoyaleNet(a[i + 1]));
+            if (a[i] == "-testroyale") StartCoroutine(GetComponent<UI>().TestRoyale(a[i + 1]));
             if (a[i] == "-autohost") { Net.Host("Host"); Net.ToServer(Msg.PickMap, int.Parse(a[i + 1])); Net.ToServer(Msg.Start, true); }
             if (a[i] == "-autojoin") Net.Join(a[i + 1], "Joiner");
             if (a[i] == "-autolobby") Net.Host("Host");
@@ -141,15 +145,15 @@ public class Game : MonoBehaviour {
     public static bool TestBotsOnly; public float TestPile(int id) => pileAmt[id];
     public void TestSitOut() { var me = G.Me; me.alive = false; me.eliminated = true; SendPlayer(me); }
     public bool IsBlockAt(Vector3Int c) => blocks.ContainsKey(c);
-    public void ToMenu() { G.mode = Mode.Battle; BattleRules.Forget(); Bots.End(); ClearWorld(); G.startAt = 0; G.phase = Phase.Menu; G.shopOpen = false; foreach (var p in G.players.Values) if (p.avatar) Destroy(p.avatar.gameObject); G.players.Clear(); G.myId = -1; G.feed.Clear(); G.banner = ""; ResetTeams(); BuildMap(Random.Range(0, G.MapNames.Length), true); }
-    static void ResetTeams() { for (int i = 0; i < 4; i++) G.teams[i] = new TeamInfo(); }
+    public void ToMenu() { G.mode = Mode.Battle; BattleRules.Forget(); Bots.End(); ClearWorld(); G.startAt = 0; G.phase = Phase.Menu; G.shopOpen = false; foreach (var p in G.players.Values) if (p.avatar) Destroy(p.avatar.gameObject); G.players.Clear(); G.myId = -1; G.feed.Clear(); G.banner = ""; ResetTeams(); BuildMap(Random.Range(0, G.BATTLE_MAPS), true); }
+    static void ResetTeams() { for (int i = 0; i < G.MAX_TEAMS; i++) G.teams[i] = new TeamInfo(); }
     void ClearWorld() {
-        foreach (var b in blocks.Values) Destroy(b); blocks.Clear(); blockHp.Clear(); blockTeam.Clear(); foreach (var p in piles.Values) Destroy(p.gameObject); piles.Clear(); Ragdoll.Clear();
-        if (G.map != null && G.map.root) { G.map.root.gameObject.SetActive(false); Destroy(G.map.root.gameObject); } G.map = null; builtMap = -1; System.Array.Clear(shownWool, 0, 4);
+        foreach (var b in blocks.Values) Destroy(b); blocks.Clear(); blockHp.Clear(); blockTeam.Clear(); foreach (var p in piles.Values) Destroy(p.gameObject); piles.Clear(); Ragdoll.Clear(); Royale.Clear(); Royale.ClearSky();
+        if (G.map != null && G.map.root) { G.map.root.gameObject.SetActive(false); Destroy(G.map.root.gameObject); } G.map = null; builtMap = -1; System.Array.Clear(shownWool, 0, shownWool.Length);
     }
     void BuildMap(int idx, bool skyOnly = false) {
         ClearWorld(); G.mapIndex = idx; G.map = Maps.Build(idx, skyOnly); builtMap = idx; builtSky = skyOnly; G.map.gravity = BattleRules.Now.Gravity(G.map.gravity); Physics.gravity = new Vector3(0, G.map.gravity, 0); if (skyOnly) return;
-        for (int t = 0; t < G.TeamCount; t++) {
+        for (int t = 0; t < G.map.bed.Length; t++) { // none in the battle royale
             var face = Quaternion.LookRotation(Flat(G.map.spawn[t])); // headboard to the fence: whoever comes over sees the blanket and the pillow
             var b = Models.Bed(t, G.map.root); b.transform.SetPositionAndRotation(G.map.bed[t], face); b.AddComponent<BedTag>().team = t; beds[t] = b; Batch.Weld(b.transform); b.AddComponent<Own>();
             var s = Models.Shopkeeper(t, G.map.root); s.transform.SetPositionAndRotation(G.map.shop[t], Quaternion.LookRotation(Flat(G.map.spawn[t] - G.map.shop[t]))); s.AddComponent<ShopTag>().team = t;
@@ -168,6 +172,7 @@ public class Game : MonoBehaviour {
             if (me != null && me.alive) { me.pos = c.transform.position; me.yaw = c.BodyYaw; me.pitch = me.emote >= 0 ? 0 : c.pitch; me.held = c.held; me.grappling = c.grappling; me.hook = c.hook; me.scoped = c.scoped; me.crouch = c.Crouched; if (!Net.isHost) Sync.SendMine(me); }
             if (Net.isHost && Net.Friends > 0) Sync.SendAll();
         }
+        if (G.Royale && G.phase == Phase.Playing) Royale.Tick();
         if (Net.isHost) { if (G.startAt > 0 && Time.time > G.startAt && G.phase == Phase.Lobby) { Debug.Log($"Countdown done at {Time.time:0.00}"); G.startAt = 0; StartMatch(); } ServerTick(); }
     }
     void LateUpdate() {
@@ -183,30 +188,30 @@ public class Game : MonoBehaviour {
     // ================= SERVER =================
     PlayerInfo P(int id) => G.players.TryGetValue(id, out var p) ? p : null;
     void SendPlayer(PlayerInfo p) {
-        var a = new List<object> { p.id, p.name, p.skin, p.team, p.bot, p.hp, p.alive, p.eliminated, p.invulnUntil - Time.time, p.respawnAt - Time.time, p.kills, p.deaths, p.beds };
+        var a = new List<object> { p.id, p.name, p.skin, p.team, p.bot, p.hp, p.alive, p.eliminated, p.invulnUntil - Time.time, p.respawnAt - Time.time, p.kills, p.deaths, p.beds, p.shield, p.helmet, p.hat, p.knocked, p.gliding, p.usingItem, p.bleedAt - Time.time, p.dealt };
         foreach (var r in p.res) a.Add(r); foreach (var i in p.items) a.Add(i); Net.ToAll(Msg.Player, a.ToArray());
     }
     void SendTeam(int t) { var x = G.teams[t]; Net.ToAll(Msg.Team, t, x.playing, x.bed, x.bedHp, x.sharp, x.armor, x.forge, x.boots, x.wool); }
     /// After a map change: move anyone whose team doesn't exist on this map to the emptiest one.
-    void FitTeams() { foreach (var p in G.players.Values.OrderBy(p => p.id).ToList()) if (p.team >= G.TeamCount) { p.team = -1; p.team = SmallestTeam(); SendPlayer(p); } }
+    void FitTeams() { if (G.Royale) { FitRoyale(); return; } foreach (var p in G.players.Values.OrderBy(p => p.id).ToList()) if (p.team >= G.TeamCount) { p.team = -1; p.team = SmallestTeam(); SendPlayer(p); } }
     void SendRules() => Net.ToAll(Msg.Rules, BattleRules.Next.Code, BattleRules.Now.Code);
     int SmallestTeam() => Enumerable.Range(0, G.TeamCount).OrderBy(t => G.players.Values.Count(p => p.team == t && !p.bot)).First();
-    public void ServerBegin(string n) { BuildMap(0, true); G.phase = Phase.Lobby; var p = new PlayerInfo { id = 0, name = n, skin = UI.MySkin }; G.players[0] = p; SendPlayer(p); BattleRules.Load(); SendRules(); SendPhase(); }
-    void SendPhase() => Net.ToAll(Msg.PhaseSet, (int)G.phase, G.mapIndex, G.winner, Time.time - G.matchStart, overUntil - Time.time, placed[0], placed[1], placed[2], placed[3], (int)G.mode);
+    public void ServerBegin(string n, Mode mode) { G.mode = mode; BuildMap(G.Royale ? G.ROYALE_MAP : 0, true); G.phase = Phase.Lobby; var p = new PlayerInfo { id = 0, name = n, skin = UI.MySkin }; G.players[0] = p; SendPlayer(p); BattleRules.Load(); SendRules(); SendPhase(); if (G.Royale) FitRoyale(); }
+    void SendPhase() { var a = new List<object> { (int)G.mode, G.royaleTeams, (int)G.phase, G.mapIndex, G.winner, Time.time - G.matchStart, overUntil - Time.time }; for (int t = 0; t < G.TeamCount; t++) a.Add(placed[t]); Net.ToAll(Msg.PhaseSet, a.ToArray()); }
     /// Only from the lobby: Net turns people away the rest of the time.
     public void ServerJoin(int id, string n) {
         if (n.Length > 16) n = n.Substring(0, 16); n = n.Replace("<", "").Replace(">", "");
-        var p = new PlayerInfo { id = id, name = n, team = SmallestTeam() };
+        var p = new PlayerInfo { id = id, name = n, team = G.Royale ? 0 : SmallestTeam() };
         Net.ToOne(id, Msg.Welcome, id, G.mapIndex); SendRules(); // before the map: it needs to know the gravity
-        G.players[id] = p; SendPhase(); foreach (var x in G.players.Values.ToList()) SendPlayer(x); for (int t = 0; t < 4; t++) SendTeam(t);
+        G.players[id] = p; SendPhase(); foreach (var x in G.players.Values.ToList()) SendPlayer(x); for (int t = 0; t < G.TeamCount; t++) SendTeam(t); if (G.Royale) FitRoyale();
         Feed($"{n} wandered into the barn");
     }
     public void ServerLeft(int id) { var p = P(id); if (p != null) Remove(p, p.name + " ragequit"); }
-    void Remove(PlayerInfo p, string why) { Feed(why); if (G.phase == Phase.Lobby) Net.ToAll(Msg.Notice, why); G.players.Remove(p.id); if (p.avatar) Destroy(p.avatar.gameObject); Net.ToAll(Msg.Left, p.id); if (G.phase == Phase.Playing) CheckWin(); }
+    void Remove(PlayerInfo p, string why) { Feed(why); if (G.phase == Phase.Lobby) Net.ToAll(Msg.Notice, why); bool royale = G.Royale && G.phase == Phase.Playing; if (royale && p.alive) OutRoyale(p); G.players.Remove(p.id); if (p.avatar) Destroy(p.avatar.gameObject); Net.ToAll(Msg.Left, p.id); if (royale) WipeRoyale(p.team); if (G.phase == Phase.Playing) CheckWin(); else if (G.Royale && G.phase == Phase.Lobby) FitRoyale(); }
     /// Everyone back to the barnyard, from a finished match or in the middle of one.
     void ToLobby(bool nextMap) {
         Bots.End(); foreach (var b in G.players.Values.Where(p => p.bot).ToList()) { G.players.Remove(b.id); if (b.avatar) Destroy(b.avatar.gameObject); Net.ToAll(Msg.Left, b.id); }
-        G.phase = Phase.Lobby; builtMap = -1; if (nextMap) { G.mapIndex = (G.mapIndex + 1) % G.MapNames.Length; FitTeams(); } SendPhase(); foreach (var p in G.players.Values.ToList()) { p.alive = false; SendPlayer(p); }
+        G.phase = Phase.Lobby; builtMap = -1; if (G.Royale) FitRoyale(); else if (nextMap) { G.mapIndex = (G.mapIndex + 1) % G.BATTLE_MAPS; FitTeams(); } SendPhase(); foreach (var p in G.players.Values.ToList()) { p.alive = false; SendPlayer(p); }
     }
     void Feed(string s) => Net.ToAll(Msg.Feed, s);
     static string Tag(PlayerInfo p) => $"<color=#{ColorUtility.ToHtmlStringRGB(G.TeamColors[p.team])}>{p.name}</color>";
@@ -220,13 +225,15 @@ public class Game : MonoBehaviour {
 
     void StartMatch() {
         foreach (var b in G.players.Values.Where(p => p.bot).ToList()) { G.players.Remove(b.id); if (b.avatar) Destroy(b.avatar.gameObject); Net.ToAll(Msg.Left, b.id); }
-        BattleRules.Now = G.mode == Mode.Battle ? BattleRules.Parse(BattleRules.Next.Code) : new BattleRules(); int fill = BattleRules.Now.TeamFill;
-        ResetTeams(); BuildMap(G.mapIndex); lastHit.Clear(); System.Array.Clear(placed, 0, 4); System.Array.Clear(pileAmt, 0, 32); for (int i = 0; i < 32; i++) pileSent[i] = 0; eventIdx = 0;
-        int size = Mathf.Max(fill, Enumerable.Range(0, G.TeamCount).Max(t => G.players.Values.Count(p => p.team == t))); var names = BotNames.OrderBy(_ => Random.value).ToList(); int k = 0;
-        if (G.mode == Mode.Battle && fill > 0) for (int t = 0; t < G.TeamCount; t++) for (int n = G.players.Values.Count(p => p.team == t); n < size; n++) { var b = new PlayerInfo { id = botId++, bot = true, skin = Skin.Random(), team = t, name = names[k++ % names.Count] }; G.players[b.id] = b; }
-        if (G.mode == Mode.Battle && fill == 0) for (int t = 0; t < G.TeamCount; t++) G.teams[t].playing = G.teams[t].bed = G.players.Values.Any(p => p.team == t); // no bots: empty teams aren't in it
-        SendRules(); G.winner = -1; G.matchStart = Time.time; G.startAt = 0; G.phase = Phase.Playing; SendPhase(); for (int t = 0; t < 4; t++) SendTeam(t);
-        foreach (var p in G.players.Values.ToList()) { p.kills = p.deaths = p.beds = 0; p.eliminated = false; p.res = new int[3]; p.items = new int[G.ITEMS]; Kit(p); if (G.mode == Mode.Battle) BattleRules.Now.StartGear(p); else p.items[(int)Item.Wool] = 12; Spawn(p); }
+        BattleRules.Now = G.mode != Mode.Campaign ? BattleRules.Parse(BattleRules.Next.Code) : new BattleRules(); int fill = BattleRules.Now.TeamFill;
+        if (G.Royale) { FitRoyale(); fill = BattleRules.Now.Flock > 0 ? BattleRules.Now.SquadSize : 0; } ResetTeams(); BuildMap(G.mapIndex); lastHit.Clear(); System.Array.Clear(placed, 0, placed.Length); System.Array.Clear(pileAmt, 0, 32); for (int i = 0; i < 32; i++) pileSent[i] = 0; eventIdx = 0;
+        int size = G.Royale ? fill : Mathf.Max(fill, Enumerable.Range(0, G.TeamCount).Max(t => G.players.Values.Count(p => p.team == t))); var names = BotNames.OrderBy(_ => Random.value).ToList(); int k = 0;
+        if (G.mode != Mode.Campaign && fill > 0) for (int t = 0; t < G.TeamCount; t++) for (int n = G.players.Values.Count(p => p.team == t); n < size; n++) { var b = new PlayerInfo { id = botId++, bot = true, skin = Skin.Random(), team = t, name = names[k++ % names.Count] }; G.players[b.id] = b; }
+        if (G.mode != Mode.Campaign && fill == 0) for (int t = 0; t < G.TeamCount; t++) G.teams[t].playing = G.teams[t].bed = G.players.Values.Any(p => p.team == t); // no bots: empty teams aren't in it
+        if (G.Royale) for (int t = 0; t < G.TeamCount; t++) G.teams[t].bed = false; // so nobody comes back
+        SendRules(); G.winner = -1; G.matchStart = Time.time; G.startAt = 0; G.phase = Phase.Playing; SendPhase(); for (int t = 0; t < G.TeamCount; t++) SendTeam(t);
+        foreach (var p in G.players.Values.ToList()) { p.kills = p.deaths = p.beds = 0; p.eliminated = false; p.res = new int[3]; p.items = new int[G.ITEMS]; if (G.Royale) { BattleRules.Now.RoyaleGear(p); continue; } Kit(p); if (G.mode == Mode.Battle) BattleRules.Now.StartGear(p); else p.items[(int)Item.Wool] = 12; Spawn(p); }
+        if (G.Royale) { BeginRoyale(); return; }
         if (G.mode == Mode.Campaign) { Campaign.Begin(); return; } Bots.Begin(); Banner(G.Practice ? "PRACTICE. NOBODY HERE TO STOP YOU." : "PROTECT YOUR BED. BREAK THEIRS.", 4);
     }
     void Spawn(PlayerInfo p) {
@@ -236,15 +243,15 @@ public class Game : MonoBehaviour {
     void Damage(PlayerInfo v, float dmg, PlayerInfo by, string how, bool head = false, Vector3? from = null) {
         if (G.phase != Phase.Playing || v == null || !v.alive || v.Invuln || float.IsNaN(dmg) || dmg <= 0) return; if (by != null && by != v && by.team == v.team) return;
         if (by != null) { dmg *= 1 + .15f * G.teams[by.team].sharp; if (by != v) lastHit[v.id] = (by.id, Time.time); }
-        dmg *= 1 - .12f * G.teams[v.team].armor; v.hp -= Mathf.Max(1, Mathf.RoundToInt(Mathf.Min(dmg, 400))); if (from == null && by != null && by != v) from = by.pos; Net.ToAll(Msg.Hurt, v.id, dmg, from.HasValue, from ?? Vector3.zero); dirty.Add(v.id);
-        if (v.hp <= 0) Kill(v, by, how, head);
+        dmg *= 1 - .12f * G.teams[v.team].armor; if (!G.Royale) v.hp -= Mathf.Max(1, Mathf.RoundToInt(Mathf.Min(dmg, 400))); if (from == null && by != null && by != v) from = by.pos; Net.ToAll(Msg.Hurt, v.id, dmg, from.HasValue, from ?? Vector3.zero); dirty.Add(v.id);
+        if (G.Royale) HurtRoyale(v, dmg, by, how, head); else if (v.hp <= 0) Kill(v, by, how, head);
     }
     void Kill(PlayerInfo v, PlayerInfo by, string how, bool head = false) {
-        if (!v.alive) return; if ((by == null || by == v) && lastHit.TryGetValue(v.id, out var lh) && Time.time - lh.Item2 < 8) by = P(lh.Item1) ?? by; lastHit.Remove(v.id);
+        if (!v.alive) return; if (G.Royale && v.knocked) by = KnockedBy(v) ?? by; if ((by == null || by == v) && lastHit.TryGetValue(v.id, out var lh) && Time.time - lh.Item2 < 8) by = P(lh.Item1) ?? by; lastHit.Remove(v.id);
         v.alive = false; v.hp = 0; v.deaths++; v.grappling = false; bool final = !G.teams[v.team].bed; v.eliminated = final; v.respawnAt = Time.time + BattleRules.Now.Respawn;
-        if (by != null && by != v) { by.kills++; for (int i = 0; i < 3; i++) by.res[i] += v.res[i]; by.hp = Mathf.Min(100, by.hp + 25); dirty.Add(by.id); Feed($"{Tag(by)} [{how}{(head ? " HEAD" : "")}] {Tag(v)}{(final ? " <b>FINAL KILL</b>" : "")}"); }
-        else Feed($"{Tag(v)} {(how == "void" ? "forgot how floors work" : "was baad at living")}");
-        v.res = new int[3]; Kit(v); SendPlayer(v); dirty.Remove(v.id); if (final) CheckWin();
+        if (by != null && by != v) { by.kills++; for (int i = 0; i < 3; i++) by.res[i] += v.res[i]; if (!G.Royale) by.hp = Mathf.Min(100, by.hp + 25); dirty.Add(by.id); Feed($"{Tag(by)} [{how}{(head ? " HEAD" : "")}] {Tag(v)}{(final && !G.Royale ? " <b>FINAL KILL</b>" : "")}"); }
+        else Feed($"{Tag(v)} {(how == "void" || how == "gravity" ? "forgot how floors work" : how == "fog" ? "was taken by the Wolf Fog" : "was baad at living")}");
+        v.res = new int[3]; if (G.Royale) OutRoyale(v); else Kit(v); SendPlayer(v); dirty.Remove(v.id); if (G.Royale) WipeRoyale(v.team); if (final) CheckWin();
     }
     public void TestBed(int t) => HitBed(t, 100, null);
     void HitBed(int t, float dmg, PlayerInfo by) {
@@ -253,7 +260,7 @@ public class Game : MonoBehaviour {
         Banner($"{G.TeamNames[t]} BED IS TOAST", 3); CheckWin();
     }
     void CheckWin() {
-        if (G.phase != Phase.Playing || G.mode != Mode.Battle) return; var left = Enumerable.Range(0, G.TeamCount).Where(t => G.players.Values.Any(p => p.team == t && !p.eliminated)).ToList();
+        if (G.phase != Phase.Playing || G.mode == Mode.Campaign) return; var left = Enumerable.Range(0, G.TeamCount).Where(t => G.players.Values.Any(p => p.team == t && !p.eliminated)).ToList();
         for (int t = 0; t < G.TeamCount; t++) if (G.teams[t].playing && placed[t] == 0 && !left.Contains(t)) placed[t] = left.Count + 1;
         bool humans = TestBotsOnly || G.players.Values.Any(p => !p.bot && !p.eliminated); if ((left.Count > 1 || G.Practice) && humans) return; // only bots left: nobody wants to watch that
         G.winner = left.Count == 1 ? left[0] : left.Count == 0 ? -1 : BOTS_WON; G.phase = Phase.Over; if (G.winner >= 0) placed[G.winner] = 1; ready.Clear(); overUntil = Time.time + OVER_TIME; Bots.End(); SendPhase(); SendReady();
@@ -264,10 +271,10 @@ public class Game : MonoBehaviour {
     public void Server(int from, Msg m, Pk k) {
         var p = P(from); if (p == null) return; bool play = G.phase == Phase.Playing;
         switch (m) {
-            case Msg.PickTeam: if (G.phase == Phase.Lobby) { p.team = Mathf.Clamp(k.I(), 0, G.TeamCount - 1); SendPlayer(p); } break;
+            case Msg.PickTeam: if (G.phase == Phase.Lobby) { int t = Mathf.Clamp(k.I(), 0, G.TeamCount - 1); if (G.Royale && G.players.Values.Count(x => x != p && !x.bot && x.team == t) >= BattleRules.Next.SquadSize) break; p.team = t; SendPlayer(p); } break;
             case Msg.Skin: p.skin = Skin.Clean(k.S()); SendPlayer(p); break;
-            case Msg.PickMap: if (from == 0 && G.phase == Phase.Lobby) { G.mapIndex = Mathf.Clamp(k.I(), 0, G.MapNames.Length - 1); FitTeams(); SendPhase(); } break;
-            case Msg.SetRules: if (from == 0 && G.mode == Mode.Battle) { BattleRules.Next = BattleRules.Parse(k.S()); BattleRules.Save(); SendRules(); } break; // any time, but a running match keeps the ones it started with
+            case Msg.PickMap: if (from == 0 && G.phase == Phase.Lobby && !G.Royale) { G.mapIndex = Mathf.Clamp(k.I(), 0, G.BATTLE_MAPS - 1); FitTeams(); SendPhase(); } break;
+            case Msg.SetRules: if (from == 0 && G.mode != Mode.Campaign) { BattleRules.Next = BattleRules.Parse(k.S()); BattleRules.Save(); SendRules(); if (G.Royale && G.phase == Phase.Lobby) FitRoyale(); } break; // any time, but a running match keeps the ones it started with
             case Msg.Start: if (from == 0 && G.phase == Phase.Lobby) { if (k.B()) StartMatch(); else if (G.startAt <= 0) Net.ToAll(Msg.Countdown, Barnyard.COUNT); else if (G.startAt - Time.time < Barnyard.COUNT - .7f) Net.ToAll(Msg.Countdown, 0f); } break; // again = never mind, but a double click is still a start
             case Msg.End: if (from == 0 && (play || G.phase == Phase.Over)) { bool again = k.B(); ToLobby(!again && !play); Net.ToAll(Msg.Notice, again ? "" : play ? "The host ended the match" : ""); if (again) StartMatch(); return; } break;
             case Msg.Ready: if (G.phase == Phase.Over) { if (from == 0) { ToLobby(true); return; } ready.Add(from); SendReady(); } break; // the host decides; otherwise more than half
@@ -275,7 +282,7 @@ public class Game : MonoBehaviour {
             case Msg.Emote: { int e = k.I(); if (e >= 0 && (Emotes.Get(e) == null || !(G.phase == Phase.Lobby || G.phase == Phase.Over || (play && p.alive)))) break; Net.ToAll(Msg.Emote, from, e); break; }
             case Msg.Teleported: p.pos = k.V(); break;
         }
-        if (!play || !p.alive && m != Msg.Explode) return;
+        if (!play || !p.alive && m != Msg.Explode) return; if (G.Royale && m != Msg.Explode && ServerRoyale(p, m, k)) return;
         switch (m) {
             case Msg.Hit: { var v = P(k.I()); float d = k.F(); bool h = k.B(); var w = (Item)k.I(); var dir = k.V(); Pop(p); if (v != null && v.team != p.team && !v.Invuln) { Damage(v, d, p, UI.ItemNames[Mathf.Clamp((int)w, 0, UI.ItemNames.Length - 1)], h); Net.ToAll(Msg.Knock, v.id, dir.normalized * (w == Item.Bat ? G.MeleeOf(p).knock : w == Item.Shotgun ? 6 : .6f) + Vector3.up * (w == Item.Bat ? 5 : 0)); } break; }
             case Msg.HitBlock: { var c = k.C(); Pop(p); if (blockHp.TryGetValue(c, out var hp)) { hp -= 1f / G.WoolHits(p, blockTeam[c]); if (hp < .01f) SetBlock(c, -1); else blockHp[c] = hp; } break; } // melee only (hits = bat tier + the owner team's Tough Wool level); guns do nothing, explosives break it outright
@@ -297,7 +304,7 @@ public class Game : MonoBehaviour {
             if (!v.Invuln) Net.ToAll(Msg.Knock, v.id, (d.normalized + Vector3.up * .6f) * (f * 20 + 3)); Damage(v, max * f * (v == by ? .4f : 1), by, sheep ? "Sheep Bomb" : "Frag", false, pos);
         }
         float br = sheep ? 4.5f : 3f; foreach (var c in blockHp.Keys.Where(c => (G.CellCenter(c) - pos).magnitude < br).ToList()) SetBlock(c, -1);
-        for (int t = 0; t < G.TeamCount; t++) if ((G.map.bed[t] - pos).magnitude < 4.5f) HitBed(t, sheep ? 55 : 35, by);
+        for (int t = 0; t < G.map.bed.Length; t++) if ((G.map.bed[t] - pos).magnitude < 4.5f) HitBed(t, sheep ? 55 : 35, by);
     }
     void ServerBuy(PlayerInfo p, int i) {
         if (i < 0 || i >= G.Shop.Length || !G.map.shop.Any(s => (s - p.pos).magnitude < 14)) return; var e = G.Shop[i]; if (G.CanBuy(p, e) != BuyState.Ok) return;
@@ -311,9 +318,9 @@ public class Game : MonoBehaviour {
             foreach (var p in G.players.Values.ToList()) if (!p.alive && !p.eliminated && Time.time > p.respawnAt) Spawn(p);
             for (int t = 0; t < G.TeamCount; t++) { var x = G.teams[t]; if (x.bed && x.bedHp < 100 && Time.time > bedHealAt[t]) { bedHealAt[t] = Time.time + .5f; x.bedHp = Mathf.Min(100, x.bedHp + BED_HEAL); SendTeam(t); } }
             float el = Time.time - G.matchStart;
-            if (G.mode == Mode.Campaign) Campaign.Tick(); else if (el > EventAt(eventIdx)) { int e = eventIdx++; if (e == 0) Banner("DIAMOND RUSH! Double diamonds", 4); else if (e == 1) Banner("SHEEPOCALYPSE", 5, 70); else if (e == 2) { Banner("ALL BEDS EXPLODE. NO MORE RESPAWNS.", 5, 20); for (int t = 0; t < G.TeamCount; t++) HitBed(t, 999, null); for (int t = 0; t < G.TeamCount; t++) while (G.teams[t].bed && G.phase == Phase.Playing) HitBed(t, 100, null); } else Banner("WOLF HOUR: everyone is being eaten", 5, 40); }
+            if (G.mode == Mode.Campaign) Campaign.Tick(); else if (G.Royale) TickRoyale(); else if (el > EventAt(eventIdx)) { int e = eventIdx++; if (e == 0) Banner("DIAMOND RUSH! Double diamonds", 4); else if (e == 1) Banner("SHEEPOCALYPSE", 5, 70); else if (e == 2) { Banner("ALL BEDS EXPLODE. NO MORE RESPAWNS.", 5, 20); for (int t = 0; t < G.TeamCount; t++) HitBed(t, 999, null); for (int t = 0; t < G.TeamCount; t++) while (G.teams[t].bed && G.phase == Phase.Playing) HitBed(t, 100, null); } else Banner("WOLF HOUR: everyone is being eaten", 5, 40); }
             if (eventIdx >= 4 && Time.time > nextHunger) { nextHunger = Time.time + 2; foreach (var p in G.players.Values.ToList()) Damage(p, 5, null, "wolf"); }
-            if (Time.time > nextPile) {
+            if (Time.time > nextPile && !G.Royale) {
                 nextPile = Time.time + .25f;
                 for (int t = 0; t < G.TeamCount; t++) { float f = (1 + .5f * G.teams[t].forge) * BattleRules.Now.Money; Pile(t * 2, .25f * 1.25f * f, 48, G.map.gen[t] + Vector3.right * .7f, 0); Pile(t * 2 + 1, .25f * .28f * f, 16, G.map.gen[t] - Vector3.right * .7f, 1); }
                 for (int i = 0; i < G.map.diamonds.Count && i < 24; i++) Pile(8 + i, .25f * (eventIdx > 0 ? .1f : .05f) * BattleRules.Now.Money, 4, G.map.diamonds[i], 2);
@@ -332,7 +339,7 @@ public class Game : MonoBehaviour {
         switch (m) {
             case Msg.Welcome: G.myId = k.I(); Net.ToServer(Msg.Skin, UI.MySkin); break;
             case Msg.PhaseSet: {
-                var ph = (Phase)k.I(); int mi = k.I(); G.winner = k.I(); G.matchStart = Time.time - k.F(); G.overEnds = Time.time + k.F(); for (int i = 0; i < 4; i++) G.places[i] = k.I(); G.mode = (Mode)k.I(); var was = G.phase; bool fresh = ph == Phase.Playing && (was != Phase.Playing || Net.isHost);
+                G.mode = (Mode)k.I(); G.royaleTeams = k.I(); var ph = (Phase)k.I(); int mi = k.I(); G.mapIndex = mi; G.winner = k.I(); G.matchStart = Time.time - k.F(); G.overEnds = Time.time + k.F(); for (int i = 0; i < G.TeamCount; i++) G.places[i] = k.I(); var was = G.phase; bool fresh = ph == Phase.Playing && (was != Phase.Playing || Net.isHost);
                 if (ph == Phase.Lobby && was == Phase.Playing) builtMap = -1; // ended early: clear up the half-played map
                 if (mi != builtMap || (fresh && !Net.isHost) || builtSky != (ph == Phase.Lobby)) BuildMap(mi, ph == Phase.Lobby); G.phase = ph; G.shopOpen = false; G.startAt = 0; foreach (var x in G.players.Values) x.emote = -1;
                 if (ph == Phase.Over) { bool w = G.Me != null && G.Me.team == G.winner; Sfx.Play2D(w ? "win" : "lose"); G.overAt = Time.time; G.ready = 0; var c = PlayerCtl.I.cam.transform; endPos = c.position; endRot = c.rotation; PlayerCtl.I.SetAlive(false); c.SetPositionAndRotation(endPos, endRot); }
@@ -341,7 +348,7 @@ public class Game : MonoBehaviour {
                 break; }
             case Msg.Player: {
                 int id = k.I(); if (!G.players.TryGetValue(id, out var p)) G.players[id] = p = new PlayerInfo { id = id }; bool wasAlive = p.alive || (Net.isHost && p.avatar && p.avatar.gameObject.activeSelf); int oldHp = p.hp;
-                p.name = k.S(); p.skin = Skin.Clean(k.S()); p.team = k.I(); p.bot = k.B(); p.hp = k.I(); p.alive = k.B(); p.eliminated = k.B(); p.invulnUntil = Time.time + k.F(); p.respawnAt = Time.time + k.F(); p.kills = k.I(); p.deaths = k.I(); p.beds = k.I();
+                p.name = k.S(); p.skin = Skin.Clean(k.S()); p.team = k.I(); p.bot = k.B(); p.hp = k.I(); p.alive = k.B(); p.eliminated = k.B(); p.invulnUntil = Time.time + k.F(); p.respawnAt = Time.time + k.F(); p.kills = k.I(); p.deaths = k.I(); p.beds = k.I(); p.shield = k.I(); p.helmet = k.I(); p.hat = k.I(); p.knocked = k.B(); p.gliding = k.B(); p.usingItem = k.B(); p.bleedAt = Time.time + k.F(); p.dealt = k.F();
                 for (int i = 0; i < 3; i++) p.res[i] = k.I(); for (int i = 0; i < G.ITEMS; i++) p.items[i] = k.I();
                 if (id != G.myId && G.phase == Phase.Playing) { if (!p.avatar) p.avatar = Avatar3D.Create(p); p.avatar.Refresh(p); }
                 bool died = !p.alive && deadShown.Add(id); if (died) p.emote = -1; if (p.alive) deadShown.Remove(id);
@@ -371,6 +378,7 @@ public class Game : MonoBehaviour {
             case Msg.Fire: { int id = k.I(); var it = (Item)k.I(); var a = k.V(); var b = k.V(); if (id != G.myId) Fx.Shot(it, PlayerCtl.I.watching?.id != id && G.players.TryGetValue(id, out var p) && p.avatar ? p.avatar.Shot(it, a) : PlayerCtl.I.WatchedShot(id, it, a), b); break; }
             case Msg.Throw: { int id = k.I(); var it = (Item)k.I(); PlayerCtl.I.WatchedShot(id, it, default); Projectile.Spawn(it, k.V(), k.V(), id); break; }
             case Msg.Explode: { var it = (Item)k.I(); var pos = k.V(); if (it == Item.Smoke) Fx.SmokeCloud(pos); else Fx.Explosion(it, pos); break; }
+            case Msg.LootAdd: case Msg.LootGone: case Msg.Chest: case Msg.Zone: case Msg.Crate: case Msg.Bonk: ClientRoyale(m, k); break;
             case Msg.Banner: { G.banner = k.S(); G.bannerUntil = Time.time + k.F(); int rain = k.I(); G.nextEvent = k.S(); G.nextEventAt = Time.time + k.F(); if (rain > 0) { SheepMob.Rain(rain); Sfx.Play2D("herd"); } break; }
         }
     }

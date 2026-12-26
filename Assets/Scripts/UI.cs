@@ -29,7 +29,7 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
         if (!canShop) G.shopOpen = false;
         else if (Keys.Down(Act.Shop)) { G.shopOpen = !G.shopOpen; if (!G.shopOpen) Keys.Spend(Act.Shop); }
         else if (G.shopOpen && Keys.Tap(KeyCode.Escape)) G.shopOpen = false; else if (G.shopOpen) ShopKeys();
-        if (G.phase == Phase.Playing) BuildIcons();
+        if (G.phase == Phase.Playing) BuildIcons(); RoyaleUpdate();
         BoothUpdate(); EmoteUpdate(); MenuUpdate();
 
         // the cursor is only touched when something changes, so PlayerCtl can manage it in between
@@ -115,24 +115,24 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
         if (me != null && me.alive) {
             if (pc != null && me.emote < 0) Aim(pc, cx, cy); else if (me.emote >= 0) Txt(new Rect(0, 560, W, 28), "Move or attack to stop", 17, Cream);
             HurtArrows(pc, cx, cy);
-            if (me.Invuln) { Edge(new Color(.2f, .95f, 1f, .4f), 70); Txt(new Rect(0, 470, W, 40), "INVINCIBLE " + (me.invulnUntil - Time.time).ToString("0.0"), 30, new Color(.3f, 1f, 1f)); }
+            if (me.Invuln && !me.gliding) { Edge(new Color(.2f, .95f, 1f, .4f), 70); Txt(new Rect(0, 470, W, 40), "INVINCIBLE " + (me.invulnUntil - Time.time).ToString("0.0"), 30, new Color(.3f, 1f, 1f)); }
             if (Time.time < flashUntil) Edge(new Color(1f, .05f, .05f, .7f * (flashUntil - Time.time) / .5f), 110);
-            if (!G.shopOpen) Vitals(me, pc);
+            if (G.Royale) RoyaleVitals(me, pc, cx); else if (!G.shopOpen) Vitals(me, pc);
             if (pc != null && pc.nearShop && !G.shopOpen) Txt(new Rect(0, 520, W, 36), Keys.ShopHint, 26, Color.yellow);
         } else if (me != null && pc != null && pc.watching != null) Spectating(me, pc, cx, cy);
         else if (me != null) {
             Fill(new Rect(0, 0, W, H), new Color(.25f, 0, .05f, me.eliminated ? .15f : .45f));
-            if (me.eliminated) Txt(new Rect(0, 560, W, 60), "BED GONE. SPECTATING", 40, Bad);
+            if (me.eliminated) Txt(new Rect(0, 560, W, 60), G.Royale ? "YOU'RE MUTTON" : "BED GONE. SPECTATING", 40, Bad);
             else { Title(270, "YOU GOT BAA'D", 84, Bad); Txt(new Rect(0, 365, W, 50), "Respawning in " + Mathf.Max(0, me.respawnAt - Time.time).ToString("0.0"), 34, Color.white); }
         }
         if (G.shopOpen) return;
-        BedBars(pc); Waiting(pc); TopStrip();
-        for (int n = 0, i = G.feed.Count - 1; i >= 0 && n < 4; i--, n++) Txt(new Rect(16, 60 + n * 24, W - 32, 24), G.feed[i], FeedSize(G.feed[i]), Color.white, TextAnchor.MiddleRight, true);
+        if (G.Royale) RoyaleHud(me, pc, cx); else { BedBars(pc); Waiting(pc); TopStrip(); }
+        for (int n = 0, i = G.feed.Count - 1; i >= 0 && n < 4; i--, n++) Txt(new Rect(16, (G.Royale ? 262 : 60) + n * 24, W - 32, 24), G.feed[i], FeedSize(G.feed[i]), Color.white, TextAnchor.MiddleRight, true);
         if (Time.time < G.bannerUntil && !string.IsNullOrEmpty(G.banner)) {
             Tilt(new Vector2(cx, 190), Mathf.Sin(Time.time * 5) * 2, 1 + Mathf.Abs(Mathf.Sin(Time.time * 6)) * .05f);
             Txt(new Rect(40, 120, W - 80, 140), G.banner, 50, Color.yellow, TextAnchor.MiddleCenter, true); GUI.matrix = baseM;
         }
-        if ((Keys.Held(Act.Scores) || lookScores || ShowScores) && !G.shopOpen) Scores(150);
+        if ((Keys.Held(Act.Scores) || lookScores || ShowScores) && !G.shopOpen && !G.Royale) Scores(150);
     }
     readonly Dictionary<string, int> feedSizes = new Dictionary<string, int>();
     /// One line per message, so a long one gets smaller letters, down to where it still reads, before it runs into the clock.
@@ -164,7 +164,7 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
     }
     void Spectating(PlayerInfo me, PlayerCtl pc, float cx, float cy) { // seeing through someone else's eyes
         var p = pc.watching; Aim(pc, cx, cy); if (p.Invuln) Edge(new Color(.2f, .95f, 1f, .4f), 70);
-        if (me.eliminated) Txt(new Rect(0, 116, W, 34), "BED GONE. YOU'RE OUT", 20, Bad); else Txt(new Rect(0, 116, W, 34), "Respawning in " + Mathf.Max(0, me.respawnAt - Time.time).ToString("0.0"), 24, Color.white);
+        if (me.eliminated) Txt(new Rect(0, 116, W, 34), G.Royale ? "YOU'RE MUTTON" : "BED GONE. YOU'RE OUT", 20, Bad); else Txt(new Rect(0, 116, W, 34), "Respawning in " + Mathf.Max(0, me.respawnAt - Time.time).ToString("0.0"), 24, Color.white);
         float w = 440, x = cx - w / 2, hp = Mathf.Clamp01(p.hp / 100f); Box(new Rect(x, 604, w, 92), Panel); Fill(new Rect(x + 4, 608, 10, 84), G.TeamColors[T(p)]);
         var f = Face(p.skin, T(p)); Img(new Rect(x + 20, 612, 76, 76), f, Color.white);
         Txt(new Rect(x + 104, 608, 320, 18), p.team == me.team ? "SPECTATING" : "SPECTATING (your team is out)", 12, Cream, TextAnchor.MiddleLeft); Txt(new Rect(x + 104, 624, 200, 32), p.name, 24, Color.Lerp(G.TeamColors[T(p)], Color.white, .35f), TextAnchor.MiddleLeft);

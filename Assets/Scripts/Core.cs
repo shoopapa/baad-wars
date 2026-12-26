@@ -14,7 +14,7 @@ public enum Msg : byte {
     // server -> client
     Welcome, Player, Left, PhaseSet, Team, BlockSet, BedHp, Feed, Knock, Respawn, Drop, DropGone, Hurt, Banner, Countdown, Kicked, Notice, Readies, Link, Rules,
     // battle royale, see Royale.cs. Client -> server first
-    Use, Loot, OpenChest, Revive, Landed, LootAdd, LootGone, Chest, Zone, Crate, Vitals, Zap
+    Use, Loot, OpenChest, Revive, Landed, LootAdd, LootGone, Chest, Zone, Crate, Bonk
 }
 
 public enum Mode { Battle, Campaign, Royale } // Campaign is only a socket so far, see Campaign.cs. Royale is in Royale.cs
@@ -83,7 +83,7 @@ public static class G {
     /// Teams in this match. Fewer than TeamCount when bots are off and nobody picked a team.
     public static int TeamsIn { get { int n = 0; for (int t = 0; t < TeamCount; t++) if (teams[t].playing) n++; return n; } }
     /// Nobody to fight: bots are off and everyone is on one team. It never ends by itself and nothing explodes.
-    public static bool Practice => mode == Mode.Battle && phase == Phase.Playing && TeamsIn < 2;
+    public static bool Practice => mode != Mode.Campaign && phase == Phase.Playing && TeamsIn < 2;
     public static Phase phase = Phase.Menu; public static Mode mode;
     public static int mapIndex; public static MapInfo map;
     public static int myId = -1;

@@ -8,7 +8,7 @@ public partial class UI {
     public static bool Party => G.phase == Phase.Over && Time.time >= G.overAt + SPLASH;
     static bool Won => G.Me != null && G.winner >= 0 && G.Me.team == G.winner;
     static int MyPlace => G.Me == null ? 0 : G.places[T(G.Me)];
-    static string EndTitle => G.winner >= 0 ? G.TeamNames[G.winner] + " WINS!" : G.winner == Game.BOTS_WON ? "THE BOTS WIN!" : "NOBODY WINS!";
+    static string EndTitle => G.winner >= 0 ? Royale.TeamName(G.winner) + " WINS!" : G.winner == Game.BOTS_WON ? "THE BOTS WIN!" : "NOBODY WINS!";
     static Color EndColor => G.winner >= 0 ? Color.Lerp(G.TeamColors[G.winner], Color.white, .15f) : Color.white;
 
     void Over() { float t = Time.time - G.overAt; if (t < SPLASH) Splash(t); else Results(t - SPLASH); Wipe(t - SPLASH); }
@@ -16,7 +16,7 @@ public partial class UI {
     void Splash(float t) {
         float cx = W / 2, cy = 300, k = Mathf.Clamp01(t / .28f), slam = Mathf.Lerp(3.4f, 1, k * k), shake = t > .28f ? Mathf.Exp(-(t - .28f) * 7) * 14 : 0; var c = new Vector2(cx + Mathf.Sin(t * 90) * shake, cy + Mathf.Cos(t * 77) * shake);
         Fill(new Rect(0, 0, W, H), new Color(.05f, .03f, .1f, .5f * k)); if (Won) for (int i = 0; i < 12; i++) { Tilt(new Vector2(cx, cy), i * 30 + t * 14); Fill(new Rect(cx, cy - 26, W, 52), new Color(1, .85f, .3f, .1f * k)); } GUI.matrix = baseM;
-        string big = Won ? "TOP OF THE FLOCK!" : MyPlace > 1 ? "YOU CAME #" + MyPlace : EndTitle, small = Won ? G.TeamNames[G.winner] + " TEAM WINS" : MyPlace > 1 ? "out of " + G.TeamsIn + " teams" : G.winner == Game.BOTS_WON ? "Every human got baa'd" : "Everyone is a kebab";
+        string big = Won ? "TOP OF THE FLOCK!" : MyPlace > 1 ? "YOU CAME #" + MyPlace : EndTitle, small = Won ? G.Royale ? "The crown is yours. It's a bit big" : G.TeamNames[G.winner] + " TEAM WINS" : MyPlace > 1 ? "out of " + G.TeamsIn + " teams" : G.winner == Game.BOTS_WON ? "Every human got baa'd" : "Everyone is a kebab";
         Tilt(c, -4, slam); Fill(new Rect(cx - W, cy - 78, W * 2, 156), new Color(Dark.r, Dark.g, Dark.b, .85f * k)); Fill(new Rect(cx - W, cy - 84, W * 2, 6), Won ? Color.yellow : Pink); Fill(new Rect(cx - W, cy + 78, W * 2, 6), Won ? Color.yellow : Pink); Txt(new Rect(cx - W / 2, cy - 78, W, 156), big, 92, Won ? Color.yellow : Color.white); GUI.matrix = baseM;
         float s = Mathf.Clamp01((t - .5f) / .3f); if (s > 0) Txt(new Rect((1 - s) * (1 - s) * -W, 420, W, 50), small, 34, Won ? EndColor : Cream);
         if (!Won && G.winner >= 0 && t > 1) Txt(new Rect(0, 470, W, 36), EndTitle, 24, EndColor);
@@ -41,15 +41,15 @@ public partial class UI {
         if (me != null) {
             Box(new Rect(lx, 150, L, 206), Panel); Fill(new Rect(lx + 4, 154, L - 8, 32), G.TeamColors[T(me)]); Txt(new Rect(lx, 154, L, 32), "YOUR MATCH", 18, Color.white);
             Txt(new Rect(lx + 14, 192, 92, 62), MyPlace > 0 ? "#" + MyPlace : "OUT", MyPlace > 0 ? 50 : 32, MyPlace == 1 ? Color.yellow : Color.white); Txt(new Rect(lx + 108, 192, L - 120, 62), $"of {G.TeamsIn} teams\n{Clock(G.overAt - G.matchStart)} long", 15, Cream, TextAnchor.MiddleLeft);
-            Stat(lx, 258, "KILLS", Count(me.kills, t, .5f)); Stat(lx, 288, "BEDS BROKEN", Count(me.beds, t, .8f)); Stat(lx, 318, "DEATHS", Count(me.deaths, t, 1.1f));
+            Stat(lx, 258, "KILLS", Count(me.kills, t, .5f)); if (G.Royale) Stat(lx, 288, "DAMAGE", Count((int)me.dealt, t, .8f)); else { Stat(lx, 288, "BEDS BROKEN", Count(me.beds, t, .8f)); Stat(lx, 318, "DEATHS", Count(me.deaths, t, 1.1f)); }
         }
         var awards = new List<(string, string)>(); void Award(string n, System.Func<PlayerInfo, int> by) { var b = G.players.Values.OrderByDescending(by).ThenBy(p => p.bot).ThenBy(p => p.id).FirstOrDefault(); if (b != null && by(b) > 0) awards.Add((n, b.name + "  x" + by(b))); }
-        Award("MOST BONKS", p => p.kills); Award("BED BULLY", p => p.beds); Award("MOST BAA'D", p => p.deaths);
+        Award("MOST BONKS", p => p.kills); if (G.Royale) Award("MOST DAMAGE", p => (int)p.dealt); else { Award("BED BULLY", p => p.beds); Award("MOST BAA'D", p => p.deaths); }
         if (awards.Count > 0 && t > 1.2f) { Box(new Rect(lx, 368, L, 16 + awards.Count * 46), Panel); for (int i = 0; i < awards.Count; i++) if (t > 1.2f + i * .25f) { Txt(new Rect(lx + 16, 374 + i * 46, L - 30, 20), awards[i].Item1, 13, Color.yellow, TextAnchor.MiddleLeft); Txt(new Rect(lx + 16, 392 + i * 46, L - 30, 24), awards[i].Item2, 18, Color.white, TextAnchor.MiddleLeft); } }
         // right: everyone
         const float R = 296; float rx = W - 16 - R + (1 - slide) * (R + 40); var list = G.players.Values.OrderBy(p => G.places[T(p)]).ThenBy(p => p.team).ThenByDescending(p => p.kills).Take(16).ToList();
-        Box(new Rect(rx, 150, R, 44 + list.Count * 25), Panel); Mini(rx, 156, "SHEEP", "K", "D", "BED", Color.yellow);
-        for (int i = 0; i < list.Count; i++) { var p = list[i]; float y = 184 + i * 25; if (p.id == G.myId) Fill(new Rect(rx + 6, y, R - 12, 25), new Color(1, 1, 1, .15f)); Mini(rx, y, p.name, p.kills.ToString(), p.deaths.ToString(), p.beds.ToString(), Color.Lerp(G.TeamColors[T(p)], Color.white, .35f)); }
+        Box(new Rect(rx, 150, R, 44 + list.Count * 25), Panel); Mini(rx, 156, "SHEEP", "K", G.Royale ? "#" : "D", G.Royale ? "DMG" : "BED", Color.yellow);
+        for (int i = 0; i < list.Count; i++) { var p = list[i]; float y = 184 + i * 25; if (p.id == G.myId) Fill(new Rect(rx + 6, y, R - 12, 25), new Color(1, 1, 1, .15f)); Mini(rx, y, p.name, p.kills.ToString(), G.Royale ? (G.places[T(p)] > 0 ? G.places[T(p)].ToString() : "-") : p.deaths.ToString(), G.Royale ? p.dealt.ToString("0") : p.beds.ToString(), Color.Lerp(G.TeamColors[T(p)], Color.white, .35f)); }
         // bottom: go now, or it goes by itself
         float left = Mathf.Max(0, G.overEnds - Time.time), full = Mathf.Max(1, G.overEnds - G.overAt - SPLASH); bool voted = votedFor == G.overAt; var b0 = new Rect(cx - 170, 626, 340, 58);
         Txt(new Rect(cx - 220, 592, 440, 28), "Lobby in " + Mathf.CeilToInt(left), left < 5.5f ? 24 : 19, left < 5.5f ? Color.yellow : Color.white);

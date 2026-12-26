@@ -7,9 +7,10 @@ public partial class UI {
     static readonly string[] Tags = { "Protect the bed. Trust no ewe.", "Now with 40% more wool", "Legally distinct farm violence", "Ewe are going to lose", "Shear skill required" };
     static readonly (Mode mode, string name, string blurb, string players, Color color)[] Modes = {
         (Mode.Battle, "BAAD WARS", "Guard your bed, break theirs, last flock standing.", "WITH FRIENDS OR BOTS", new Color(.85f, .3f, .35f)),
+        (Mode.Royale, "BAAD ROYALE", "One valley, one castle, fog full of wolves. Last sheep standing gets the crown.", "SOLO, DUOS OR SQUADS", new Color(.5f, .35f, .7f)),
         (Mode.Campaign, "CAMPAIGN", "Something is wrong on the farm.", "STORY", new Color(.25f, .5f, .75f)),
     };
-    string menu = "main"; float menuAt; readonly RenderTexture[] art = new RenderTexture[2];
+    string menu = "main"; float menuAt; readonly RenderTexture[] art = new RenderTexture[3]; Mode hosting = Mode.Battle; // which mode the page with the HOST button is for
     void Go2(string p) { if (menu == "battle") SaveName(); menu = p; menuAt = Time.unscaledTime; Sfx.Play2D("click", .5f); }
     void MenuBack() { if (menu != "main") Go2(menu == "modes" ? "main" : "modes"); }
 
@@ -18,6 +19,7 @@ public partial class UI {
         if (G.phase != Phase.Menu || dressing) return; int n = System.Array.FindIndex(art, a => !Ok(a)); if (n < 0) return;
         string Wear(params (global::Slot s, string item)[] w) { string k = Skin.None; foreach (var (s, item) in w) k = Skin.With(k, (int)s, Mathf.Max(0, System.Array.FindIndex(Skin.Wear[(int)s], g => g.name == item)), 0); return k; }
         art[n] = n == 0 ? Snap(Wear((global::Slot.Hat, "Viking"), (global::Slot.Face, "Big Beard"), (global::Slot.Bottom, "Kilt"), (global::Slot.Shoes, "Moon Boots"), (global::Slot.Body, "Nacho")), G.TeamColors[0], new Vector3(0, 1.12f, 0), 1.2f, 18, 420, d => Emotes.Get(7).pose(d, .3f))
+                        : n == 1 ? Snap(Wear((global::Slot.Hat, "Crown"), (global::Slot.Face, "Eye Patch"), (global::Slot.Back, "Giant Sword"), (global::Slot.Bottom, "Kilt"), (global::Slot.Body, "Fridge")), G.TeamColors[4], new Vector3(0, 1.12f, 0), 1.2f, -14, 420, d => Emotes.Get(4).pose(d, .4f))
                         : Snap(Wear((global::Slot.Hat, "Cowboy Hat"), (global::Slot.Top, "Poncho"), (global::Slot.Shoes, "Cowboy Boots"), (global::Slot.Back, "Backpack")), G.TeamColors[1], new Vector3(0, 1.12f, 0), 1.2f, -22, 420, d => Emotes.Get(6).pose(d, .5f));
     }
 
@@ -47,13 +49,13 @@ public partial class UI {
     }
     void BackBtn() { if (Btn(new Rect(24, 24, 120, 44), "BACK", Lilac, 19)) MenuBack(); }
     void PickMode(float slide) {
-        BackBtn(); Title(82, "PICK YOUR TROUBLE", 52, Pink); float w = Mathf.Min(420, (W - 100) / 2), gap = 32, x0 = W / 2 - (Modes.Length * w + (Modes.Length - 1) * gap) / 2;
+        BackBtn(); Title(82, "PICK YOUR TROUBLE", 52, Pink); const float gap = 28; float w = Mathf.Min(420, (W - 80 - (Modes.Length - 1) * gap) / Modes.Length), x0 = W / 2 - (Modes.Length * w + (Modes.Length - 1) * gap) / 2;
         for (int i = 0; i < Modes.Length; i++) {
             var m = Modes[i]; bool soon = m.mode == Mode.Campaign && !Campaign.Ready; var r = new Rect(x0 + i * (w + gap), 160 + (1 - slide) * 40, w, 420); bool over = GUI.enabled && r.Contains(Event.current.mousePosition); if (over) { r.y -= 6; Fill(new Rect(r.x - 5, r.y - 5, r.width + 10, r.height + 10), Color.yellow); }
             Box(r, m.color); Fill(new Rect(r.x + 4, r.y + 270, w - 8, 146), new Color(Dark.r, Dark.g, Dark.b, .82f)); if (Ok(art[i])) Img(new Rect(r.x + w / 2 - 135, r.y + 4, 270, 266), art[i], soon ? new Color(.1f, .1f, .18f, .85f) : Color.white, ScaleMode.ScaleToFit);
             Txt(new Rect(r.x, r.y + 280, w, 50), m.name, 38, Color.white); Txt(new Rect(r.x + 24, r.y + 330, w - 48, 46), m.blurb, 17, Cream); Txt(new Rect(r.x, r.y + 382, w, 24), m.players, 14, Color.yellow);
             if (soon) { Tilt(new Vector2(r.x + w / 2, r.y + 140), -9); Fill(new Rect(r.x + w / 2 - 130, r.y + 116, 260, 50), Color.yellow); Txt(new Rect(r.x + w / 2 - 130, r.y + 116, 260, 50), "COMING SOON", 28, Color.white); GUI.matrix = baseM; }
-            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) Go2(m.mode == Mode.Battle ? "battle" : "campaign");
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) { if (m.mode != Mode.Campaign) hosting = m.mode; Go2(m.mode == Mode.Campaign ? "campaign" : "battle"); }
         }
     }
     void SaveName() {
@@ -62,10 +64,10 @@ public partial class UI {
     }
     void BattlePage() {
         if (Web.On) { WebBattlePage(); return; }
-        BackBtn(); Title(82, "BAAD WARS", 60, Pink); float x = W / 2 - 410; const float y0 = 170;
+        BackBtn(); Title(82, hosting == Mode.Royale ? "BAAD ROYALE" : "BAAD WARS", 60, Pink); float x = W / 2 - 410; const float y0 = 170;
         Box(new Rect(x, y0, 400, 350), Panel); Txt(new Rect(x + 24, y0 + 16, 350, 30), "YOUR SILLY NAME", 20, Color.white, TextAnchor.MiddleLeft);
         playerName = Field(new Rect(x + 24, y0 + 50, 352, 48), playerName, 16);
-        if (Btn(new Rect(x + 24, y0 + 120, 352, 84), "HOST A GAME", Go, 34)) { SaveName(); Net.Host(playerName); return; }
+        if (Btn(new Rect(x + 24, y0 + 120, 352, 84), "HOST A GAME", Go, 34)) { SaveName(); Net.Host(playerName, hosting); return; }
         Txt(new Rect(x + 24, y0 + 226, 350, 30), "OR TYPE AN IP LIKE IT'S 1999", 18, Color.white, TextAnchor.MiddleLeft);
         ip = Field(new Rect(x + 24, y0 + 262, 232, 52), ip, 40); if (Btn(new Rect(x + 266, y0 + 262, 110, 52), "JOIN", Pink, 24, ip.Trim() != "")) { SaveName(); Net.Join(ip.Trim(), playerName); }
         x = W / 2 + 10; Box(new Rect(x, y0, 400, 350), Panel); Txt(new Rect(x, y0 + 10, 400, 34), "GAMES ON YOUR LAN", 24, Color.yellow); var found = new List<KeyValuePair<string, string>>(Net.found);

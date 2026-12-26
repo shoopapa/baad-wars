@@ -7,7 +7,7 @@ public partial class UI {
     readonly Dictionary<int, RenderTexture> poses = new Dictionary<int, RenderTexture>(); string posesFor;
     public Barnyard Yard => yard;
 
-    static bool CanEmote => G.Me != null && !Paused && ((G.phase == Phase.Lobby) || Party || (G.phase == Phase.Playing && G.Me.alive && !G.shopOpen));
+    static bool CanEmote => G.Me != null && !Paused && ((G.phase == Phase.Lobby) || Party || (G.phase == Phase.Playing && G.Me.alive && !G.shopOpen && !G.Me.knocked && !G.Me.gliding));
     void OpenWheel(bool click) { WheelOpen = true; wheelClick = click; drag = Vector2.zero; pick = -1; }
     void EmoteUpdate() {
         bool lobby = G.phase == Phase.Lobby || G.phase == Phase.Menu || Party; if (!yard) yard = Barnyard.Create(transform); yard.Show(lobby); yard.Empty = dressing; Emotes.Tick();
@@ -42,9 +42,10 @@ public partial class UI {
     void Lobby() {
         const float L = 226; var all = G.players.Values.Where(p => !p.bot).ToList(); int teams = G.TeamCount; var cam = PlayerCtl.I ? PlayerCtl.I.cam : null; bool rep = Event.current.type == EventType.Repaint;
         if (rep && cam && G.startAt <= 0) { float k = Screen.height / H; foreach (var p in all) if (yard.Label(p.id, out var at)) { var s = cam.WorldToScreenPoint(at); if (s.z < .5f) continue; float x = s.x / k, y = H - s.y / k; bool me = p.id == G.myId; Txt(new Rect(x - 120, y - 12, 240, 24), p.name + (p.id == 0 ? "  (host)" : ""), me ? 21 : 18, me ? Color.yellow : Color.Lerp(G.TeamColors[T(p)], Color.white, .4f)); } }
+        if (G.Royale) RoyaleLobby(W - L - 16, L, all);
         // left: teams
         float h = teams == 2 ? 250 : 136;
-        for (int t = 0; t < teams; t++) {
+        for (int t = 0; t < teams && !G.Royale; t++) {
             float y = 60 + t * (h + 8); bool mineTeam = G.Me != null && G.Me.team == t; var r = new Rect(16, y, L, h); if (mineTeam) Fill(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), Color.yellow); Box(r, Panel); Fill(new Rect(20, y + 4, L - 8, 30), G.TeamColors[t]);
             Txt(new Rect(28, y + 4, 120, 30), G.TeamNames[t], 19, Color.white, TextAnchor.MiddleLeft); if (mineTeam) Txt(new Rect(130, y + 4, L - 32 - 100, 30), "YOU", 14, Color.white, TextAnchor.MiddleRight); else if (Btn(new Rect(L - 66, y + 7, 72, 24), "JOIN", Go, 13)) Net.ToServer(Msg.PickTeam, t);
             int n = 0, rows = teams == 2 ? 10 : 5; foreach (var p in all) if (p.team == t && n < rows) Txt(new Rect(28, y + 36 + 19.5f * n++, L - 24, 20), p.name, 15, p.id == G.myId ? Color.yellow : Color.white, TextAnchor.MiddleLeft); if (n == 0) Txt(new Rect(28, y + 40, L - 24, 20), BattleRules.Next.TeamFill > 0 ? "just bots" : "empty, sits this one out", 14, Cream, TextAnchor.MiddleLeft);
@@ -55,11 +56,11 @@ public partial class UI {
 #endif
         // right: maps, how to
         float x0 = W - L - 16;
-        for (int i = 0; i < G.MapNames.Length; i++) {
+        for (int i = 0; i < G.BATTLE_MAPS && !G.Royale; i++) {
             var r = new Rect(x0, 60 + i * 76, L, 68); bool sel = G.mapIndex == i; if (sel) Fill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Color.yellow); Box(r, MapCols[i % MapCols.Length]);
             Txt(new Rect(r.x + 6, r.y + 5, L - 12, 24), G.MapNames[i], 17, Color.white); Txt(new Rect(r.x + 6, r.y + 27, L - 12, 18), MapBlurbs[i % MapBlurbs.Length], 12, Cream); Txt(new Rect(r.x + 6, r.y + 45, L - 12, 18), G.MapTeams[i] + " TEAMS", 12, Color.yellow); if (Net.isHost && GUI.Button(r, GUIContent.none, GUIStyle.none)) Net.ToServer(Msg.PickMap, i);
         }
-        var c = new Rect(x0, 372, L, 246); Box(c, Panel); Txt(new Rect(c.x, c.y + 6, L, 24), "HOW TO BAA", 17, Color.yellow); Txt(new Rect(c.x + 14, c.y + 34, L - 22, 210), Keys.HowTo, Keys.HowTo.Length < 210 ? 14 : 12, Color.white, TextAnchor.UpperLeft);
+        var c = new Rect(x0, 372, L, 246); if (!G.Royale) { Box(c, Panel); Txt(new Rect(c.x, c.y + 6, L, 24), "HOW TO BAA", 17, Color.yellow); Txt(new Rect(c.x + 14, c.y + 34, L - 22, 210), Keys.HowTo, Keys.HowTo.Length < 210 ? 14 : 12, Color.white, TextAnchor.UpperLeft); }
         // bottom: buttons
         float cx = W / 2, bx = Mathf.Max(cx - 265, 16), count = G.startAt - Time.time; bool going = G.startAt > 0;
         if (Net.isHost) { if (Btn(new Rect(bx, 640, 300, 64), going ? "WAIT, STOP" : "START THE VIOLENCE", going ? Bad : Go, 22)) Net.ToServer(Msg.Start, false); } else { Box(new Rect(bx, 640, 300, 64), Panel); Txt(new Rect(bx, 640, 300, 64), going ? "HERE WE GO" : "Waiting for the host", 19, Cream); }

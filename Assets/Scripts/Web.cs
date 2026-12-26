@@ -50,9 +50,9 @@ public partial class UI {
         Box(new Rect(x, y0, 400, 350), Panel); Txt(new Rect(x + 24, y0 + 16, 350, 30), "YOUR SILLY NAME", 20, Color.white, TextAnchor.MiddleLeft); playerName = Field(new Rect(x + 24, y0 + 50, 352, 48), playerName, 16);
         if (Web.Hosted) {
             if (Btn(new Rect(x + 24, y0 + 120, 352, 104), "JOIN THE GAME", Go, 36, !Net.Joining)) { SaveName(); Net.Join("", playerName); }
-            if (Btn(new Rect(x + 24, y0 + 250, 352, 60), "PLAY WITH BOTS", Lilac, 22)) { SaveName(); Net.Host(playerName); return; }
+            if (Btn(new Rect(x + 24, y0 + 250, 352, 60), "PLAY WITH BOTS", Lilac, 22)) { SaveName(); Net.Host(playerName, hosting); return; }
         } else {
-            if (Btn(new Rect(x + 24, y0 + 120, 352, 84), "PLAY WITH BOTS", Go, 32)) { SaveName(); Net.Host(playerName); return; }
+            if (Btn(new Rect(x + 24, y0 + 120, 352, 84), "PLAY WITH BOTS", Go, 32)) { SaveName(); Net.Host(playerName, hosting); return; }
             Txt(new Rect(x + 24, y0 + 226, 350, 30), "OR JOIN A FRIEND'S IP", 18, Color.white, TextAnchor.MiddleLeft); ip = Field(new Rect(x + 24, y0 + 262, 232, 52), ip, 40);
             if (Btn(new Rect(x + 266, y0 + 262, 110, 52), "JOIN", Pink, 24, ip.Trim() != "")) { SaveName(); Net.Join(ip, playerName); }
         }

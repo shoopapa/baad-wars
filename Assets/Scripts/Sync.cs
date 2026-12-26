@@ -18,7 +18,7 @@ public class PeerClock {
 public class Track {
     struct P { public double t; public Vector3 pos; public float yaw, pitch; public bool low; }
     readonly P[] q = new P[32]; int n; PeerClock clock; double delay = .08, late1, late2, was2, turn, asked;
-    public ulong sentA, sentB; public int same; public float age; // used by the host: what was last sent, and by both: how old it was already
+    public ulong sent; public int same; public float age; // used by the host: what was last sent, and by both: how old it was already
     public bool Any => n > 0; public double Delay => delay; public double Age => clock.Now - At(0).t;
     P At(int back) => q[(n - 1 - back) % q.Length];
     public void Clear() => n = 0;
@@ -48,19 +48,19 @@ public static class Sync {
     public static int Everyone;
     public static void Reset() { host = new PeerClock(); Everyone = 5; }
 
-    // position to the centimetre (6 bytes), where they look (3), what they hold and do (1), the grapple's hook if it's out (6)
+    // position to the centimetre (6 bytes), where they look (3), what they hold (1) and do (1), the grapple's hook if it's out (6)
     static ushort Stamp => (ushort)(long)(Time.timeAsDouble * 1000);
     static void Put16(byte[] b, ref int o, int v) { b[o++] = (byte)v; b[o++] = (byte)(v >> 8); }
     static int Get16(byte[] b, ref int o) { int v = b[o] | b[o + 1] << 8; o += 2; return v; }
     static void PutV(byte[] b, ref int o, Vector3 v) { for (int i = 0; i < 3; i++) Put16(b, ref o, (int)Mathf.Clamp(Mathf.Round(v[i] * 100), -32767, 32767)); }
     static Vector3 GetV(byte[] b, ref int o) { Vector3 v; v.x = (short)Get16(b, ref o) * .01f; v.y = (short)Get16(b, ref o) * .01f; v.z = (short)Get16(b, ref o) * .01f; return v; }
     static void Put(byte[] b, ref int o, PlayerInfo p, int more) {
-        b[o++] = (byte)((int)p.held & 15 | (p.grappling ? GRAPPLE : 0) | (p.scoped ? SCOPE : 0) | (p.crouch ? CROUCH : 0) | more); PutV(b, ref o, p.pos);
+        b[o++] = (byte)p.held; b[o++] = (byte)((p.grappling ? GRAPPLE : 0) | (p.scoped ? SCOPE : 0) | (p.crouch ? CROUCH : 0) | more); PutV(b, ref o, p.pos);
         int y = Mathf.RoundToInt(Mathf.Repeat(p.yaw, 360) * (4096 / 360f)) & 4095, q = Mathf.RoundToInt((Mathf.Clamp(p.pitch, -90, 90) + 90) * (4095 / 180f)); b[o++] = (byte)y; b[o++] = (byte)(y >> 8 | (q & 15) << 4); b[o++] = (byte)(q >> 4); if (p.grappling) PutV(b, ref o, p.hook);
     }
-    struct Seen { public int f; public Vector3 pos, hook; public float yaw, pitch; }
-    static Seen Get(byte[] b, ref int o) { var s = new Seen { f = b[o++], pos = GetV(b, ref o) }; int y = b[o] | (b[o + 1] & 15) << 8, q = b[o + 1] >> 4 | b[o + 2] << 4; o += 3; s.yaw = y * (360f / 4096); s.pitch = q * (180f / 4095) - 90; if ((s.f & GRAPPLE) != 0) s.hook = GetV(b, ref o); return s; }
-    static void Apply(PlayerInfo p, Seen s) { p.pos = s.pos; p.yaw = s.yaw; p.pitch = s.pitch; p.held = (Item)(s.f & 15); p.grappling = (s.f & GRAPPLE) != 0; p.scoped = (s.f & SCOPE) != 0; p.crouch = (s.f & CROUCH) != 0; if (p.grappling) p.hook = s.hook; }
+    struct Seen { public int f, held; public Vector3 pos, hook; public float yaw, pitch; }
+    static Seen Get(byte[] b, ref int o) { var s = new Seen { held = b[o++], f = b[o++], pos = GetV(b, ref o) }; int y = b[o] | (b[o + 1] & 15) << 8, q = b[o + 1] >> 4 | b[o + 2] << 4; o += 3; s.yaw = y * (360f / 4096); s.pitch = q * (180f / 4095) - 90; if ((s.f & GRAPPLE) != 0) s.hook = GetV(b, ref o); return s; }
+    static void Apply(PlayerInfo p, Seen s) { p.pos = s.pos; p.yaw = s.yaw; p.pitch = s.pitch; p.held = (Item)Mathf.Min(s.held, G.ITEMS - 1); p.grappling = (s.f & GRAPPLE) != 0; p.scoped = (s.f & SCOPE) != 0; p.crouch = (s.f & CROUCH) != 0; if (p.grappling) p.hook = s.hook; }
 
     /// A friend tells the host where they are.
     public static void SendMine(PlayerInfo me) { int o = 0; Put16(buf, ref o, Stamp); Put(buf, ref o, me, 0); Net.Fast(buf, o); }
@@ -69,7 +69,7 @@ public static class Sync {
         tick++; int o = 0; Put16(buf, ref o, Stamp); int k = 0; bool all = Everyone > 0; if (all) Everyone--; double now = Time.timeAsDouble;
         foreach (var p in G.players.Values) {
             k++; if (!p.alive || o > 7900) continue; int start = o; uint id = (uint)p.id; while (id > 127) { buf[o++] = (byte)(id | 128); id >>= 7; } buf[o++] = (byte)id; int from = o; Put(buf, ref o, p, p.net.Any ? AGED : 0);
-            ulong a = 0, b = 0; for (int i = from; i < o; i++) if (i - from < 8) a = a << 8 | buf[i]; else b = b << 8 | buf[i]; if (a == p.net.sentA && b == p.net.sentB) p.net.same++; else { p.net.sentA = a; p.net.sentB = b; p.net.same = 0; }
+            ulong a = 14695981039346656037; for (int i = from; i < o; i++) a = (a ^ buf[i]) * 1099511628211; if (a == p.net.sent) p.net.same++; else { p.net.sent = a; p.net.same = 0; }
             if (p.net.same > 3 && !all && (tick + k) % 10 != 0) { o = start; continue; }
             if (p.net.Any) buf[o++] = (byte)Mathf.Clamp((float)(p.net.Age * 1000), 0, 255);
         }

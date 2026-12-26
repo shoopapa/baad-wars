@@ -80,14 +80,14 @@ public static class Net {
     public static void ToAll(Msg m, params object[] a) { if (!isHost) return; var p = Pk.Enc(a); var f = Frame(m, p); foreach (var c in conns) if (c.id >= 0) c.Send(f); Game.I.Client(m, new Pk(p)); }
     public static void ToOne(int id, Msg m, params object[] a) { if (id == G.myId) { Game.I.Client(m, new Pk(Pk.Enc(a))); return; } foreach (var c in conns) if (c.id == id) c.Send(Frame(m, Pk.Enc(a))); }
 
-    public static void Host(string n) {
+    public static void Host(string n, Mode mode = Mode.Battle) {
         Leave(); myName = n;
 #if UNITY_WEBGL // just you and the bots
-        isHost = true; nextId = 1; status = ""; G.myId = 0; Sync.Reset(); Game.I.ServerBegin(n);
+        isHost = true; nextId = 1; status = ""; G.myId = 0; Sync.Reset(); Game.I.ServerBegin(n, mode);
 #else
         try { listener = new TcpListener(IPAddress.Any, PORT); listener.Start(); } catch (Exception e) { listener = null; status = "Can't host: " + e.Message; return; }
         try { beacon = Loader.CustomPort ? null : new UdpClient { EnableBroadcast = true }; } catch { beacon = null; }
-        isHost = true; nextId = 1; status = ""; G.myId = 0; Loader.Serve(true); Sync.Reset(); try { udp = Udp(); udp.Bind(new IPEndPoint(IPAddress.Any, PORT)); } catch (Exception e) { udp = null; Debug.LogWarning("Net: no UDP, " + e.Message); } WebHost.Start(); Game.I.ServerBegin(n);
+        isHost = true; nextId = 1; status = ""; G.myId = 0; Loader.Serve(true); Sync.Reset(); try { udp = Udp(); udp.Bind(new IPEndPoint(IPAddress.Any, PORT)); } catch (Exception e) { udp = null; Debug.LogWarning("Net: no UDP, " + e.Message); } WebHost.Start(); Game.I.ServerBegin(n, mode);
 #endif
     }
     public static void Join(string ip, string n) {

@@ -6,7 +6,7 @@ public partial class UI {
     static bool ShowScores; // tests: as if Tab were held
     static void SetRules(BattleRules r) { Net.ToServer(Msg.SetRules, r.Code); Sfx.Play2D("click", .5f); }
     /// Bots off, and everyone on one team (or alone).
-    static bool WillBePractice => BattleRules.Next.TeamFill == 0 && G.players.Values.Where(p => !p.bot).Select(p => p.team).Distinct().Count() < 2;
+    static bool WillBePractice => (G.Royale ? BattleRules.Next.Flock : BattleRules.Next.TeamFill) == 0 && G.players.Values.Where(p => !p.bot).Select(p => p.team).Distinct().Count() < 2;
 
     /// In the lobby, above the start button. Everyone sees it change as the host picks.
     void RulesStrip(float cx, float side) {
@@ -19,13 +19,13 @@ public partial class UI {
     void RulesPage() { // fixed layout, scaled down as a whole on narrow windows
         const float PW = 920, PH = 684, ROW = 51; Tilt(new Vector2(W / 2, H / 2), 0, Mathf.Min(1, (W - 24) / PW)); var r = Sheet("MATCH SETTINGS", PW, PH); var n = BattleRules.Next; bool host = Net.isHost; float x = r.x + 24, w = PW - 48;
         string name = n.PresetName; float pw = (w - 30) / 4;
-        for (int i = 0; i < BattleRules.Presets.Length; i++) {
-            var p = BattleRules.Presets[i]; var b = new Rect(x + i * (pw + 10), r.y + 60, pw, 54); bool on = p.name == name; if (on) Fill(new Rect(b.x - 3, b.y - 3, b.width + 6, b.height + 6), Color.yellow);
-            string label = i == 0 && !on && host ? "BACK TO NORMAL" : p.name; if (on) Box(b, i == 0 ? Go : Lilac); else if (Btn(b, "", i == 0 ? Go : Lilac, 17, host)) SetRules(BattleRules.Parse(p.code));
+        for (int i = 0; i < BattleRules.Ready.Length; i++) {
+            var p = BattleRules.Ready[i]; var b = new Rect(x + i * (pw + 10), r.y + 60, pw, 54); bool on = p.name == name; if (on) Fill(new Rect(b.x - 3, b.y - 3, b.width + 6, b.height + 6), Color.yellow);
+            string label = i == 0 && !on && host && !G.Royale ? "BACK TO NORMAL" : p.name; if (on) Box(b, i == 0 ? Go : Lilac); else if (Btn(b, "", i == 0 ? Go : Lilac, 17, host)) SetRules(BattleRules.Parse(p.code));
             Txt(new Rect(b.x, b.y + 6, pw, 24), label, 18, Color.white); Txt(new Rect(b.x, b.y + 30, pw, 18), p.blurb, 12, Cream);
         }
-        for (int i = 0; i < BattleRules.Opts.Length; i++) {
-            var o = BattleRules.Opts[i]; var k = (Rule)i; int at = n[k]; float y = r.y + 126 + i * ROW; bool idle = k == Rule.Skill && n.TeamFill == 0; if (i % 2 == 0) Fill(new Rect(r.x + 12, y, PW - 24, ROW), new Color(1, 1, 1, .05f));
+        for (int i = 0, row = -1; i < BattleRules.Opts.Length; i++) {
+            var o = BattleRules.Opts[i]; if (!o.Here) continue; row++; var k = (Rule)i; int at = n[k]; float y = r.y + 126 + row * ROW; bool idle = k == Rule.Skill && (G.Royale ? n.Flock : n.TeamFill) == 0; if (row % 2 == 0) Fill(new Rect(r.x + 12, y, PW - 24, ROW), new Color(1, 1, 1, .05f));
             Txt(new Rect(x, y + 5, 330, 24), o.name, 18, n.IsNormal(k) ? Color.white : Color.yellow, TextAnchor.MiddleLeft); Txt(new Rect(x, y + 28, 372, 18), idle ? "There are no bots" : o.picks[at].hint, 12, Cream, TextAnchor.MiddleLeft);
             float sx = x + 382, sw = (r.xMax - 24 - sx) / o.picks.Length;
             for (int j = 0; j < o.picks.Length; j++) {

@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Host-only bot brains. Bots have no rigidbody: they walk by raycast and cross gaps with silly grapple leaps.
-public class Bots : MonoBehaviour {
+public partial class Bots : MonoBehaviour { // the battle royale's own brains are in RoyaleBots.cs
     class Brain {
         public bool attacking, wandering, leaping, reachable = true;
         public Vector3 goal, node, from, to, foeLast; public bool hasNode;
         public float goalUntil, leapT, leapDur, leapH, nextLeap, vy, stuckAt, bestDist = 1e9f;
-        public PlayerInfo foe; public float scanAt, reactAt, nextShot, foeSpeed, strafe = 1, strafeAt; public int burst;
+        public PlayerInfo foe; public float scanAt, reactAt, nextShot, foeSpeed, strafe = 1, strafeAt; public int burst, jams;
         public float buyAt, bedAt, throwAt, fellAt, buildAt, buildShow, alarmAt; public bool defending; public Vector3 buildLook;
     }
     /// How good they are. The numbers here are Normal.
@@ -32,7 +32,7 @@ public class Bots : MonoBehaviour {
     public static void End() { if (I) Destroy(I.gameObject); I = null; }
 
     void Update() {
-        if (G.phase != Phase.Playing || G.map == null) return;
+        if (G.phase != Phase.Playing || G.map == null) return; if (G.Royale) { Royale_(); return; }
         list.Clear(); list.AddRange(G.players.Values); if (shell == null) FindShells();
         if (Time.time > nextThreat) { nextThreat = Time.time + .25f; for (int t = 0; t < G.TeamCount; t++) FindThreat(t); }
         foreach (var p in list) {
@@ -72,7 +72,7 @@ public class Bots : MonoBehaviour {
     }
 
     // ---- bed defence: one guard per team walls the bed in with wool, repairs it and stays home; everyone comes back when an enemy gets close ----
-    List<Vector3Int>[] shell; readonly PlayerInfo[] threat = new PlayerInfo[4]; float nextThreat;
+    List<Vector3Int>[] shell; readonly PlayerInfo[] threat = new PlayerInfo[G.MAX_TEAMS]; float nextThreat;
     void FindShells() { // the cells wrapping each bed: a ring around it, then a roof
         shell = new List<Vector3Int>[G.TeamCount]; Physics.SyncTransforms(); var tags = Object.FindObjectsByType<BedTag>(FindObjectsSortMode.None);
         for (int t = 0; t < shell.Length; t++) {
@@ -220,19 +220,25 @@ public class Bots : MonoBehaviour {
     static Item BestGun(PlayerInfo p, float dist) {
         bool Has(Item i) => p.items[(int)i] > 0;
         if (dist > 22f && Has(Item.Sniper)) return Item.Sniper;
+        if (dist > 22f && Has(Item.Shears)) return Item.Shears;
         if (dist < 9f && Has(Item.Shotgun)) return Item.Shotgun;
+        if (dist < 14f && Has(Item.Ewezi)) return Item.Ewezi;
+        if (Has(Item.Ram)) return Item.Ram;
         if (Has(Item.Rifle)) return Item.Rifle;
         if (Has(Item.Smg)) return Item.Smg;
+        if (Has(Item.Ewezi)) return Item.Ewezi;
+        if (Has(Item.Shears)) return Item.Shears;
+        if (Has(Item.Cannon)) return Item.Cannon;
         if (Has(Item.Pistol)) return Item.Pistol;
         if (Has(Item.Shotgun)) return Item.Shotgun;
         return Has(Item.Sniper) ? Item.Sniper : Item.Bat;
     }
 
     void Scan(PlayerInfo p, Brain b) {
-        PlayerInfo best = null; float bd = 45f;
+        PlayerInfo best = null; float bd = 45f; if (G.Royale) bd = Mathf.Lerp(13, 60, ((Time.time - G.matchStart) / BattleRules.Now.StormPace - 25) / 130); // busy looting at first: they only mind who comes close, or whoever hit them
         foreach (var e in list) {
             if (e.team == p.team || !e.alive || e.Invuln) continue;
-            float d = (e.pos - p.pos).magnitude; if (e == threat[p.team]) d *= .4f; if (d < bd && !Blocked(Eye(p), Chest(e))) { bd = d; best = e; } // whoever is at our bed comes first
+            float d = (e.pos - p.pos).magnitude; if (e.gliding) continue; if (e.knocked) d = d * 2 + 12; if (e == threat[p.team]) d *= .4f; if (G.Royale && Game.I.HitBy(p.id) == e.id) d *= .2f; if (d < bd && !Blocked(Eye(p), Chest(e))) { bd = d; best = e; } // whoever is at our bed comes first
         }
         if (best != null && best == b.foe) b.foeSpeed = (best.pos - b.foeLast).magnitude / .2f;
         else if (best != null) { b.reactAt = Time.time + Random.Range(S(p).react0, S(p).react1); b.burst = Random.Range(S(p).burst0, S(p).burst1); b.foeSpeed = 0; }
