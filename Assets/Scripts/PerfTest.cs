@@ -43,6 +43,23 @@ public partial class UI {
         if (Do("repeat")) { for (int i = 0; i < 9; i++) { Net.ToServer(Msg.PickMap, i % 4); yield return S(.5f); Random.InitState(200 + i); Net.ToServer(Msg.Start, true); yield return S(9); Net.ToServer(Msg.End, false); yield return S(2.5f); Heap("after match " + (i + 1)); } if (System.Array.IndexOf(args, "-stay") >= 0) { Net.ToServer(Msg.PickMap, 0); yield return S(1); Net.ToServer(Msg.Start, true); yield return S(5); Debug.Log("TEST perf staying in a match"); yield break; } Net.Leave(); yield return S(3); Heap("back on the menu"); }
         Debug.Log("TEST perf done"); yield return S(.5f); if (System.Array.IndexOf(args, "-stay") < 0) Application.Quit();
     }
+    /// -testsoak dir matches seconds: battle royales one after the other, on the host (-royalelobby squad=1,flock=4 -autostart 1) and on a friend (-autojoin 127.0.0.1). Memory after each one and how smooth it was, so a leak or a stutter shows.
+    public IEnumerator TestSoak(string dir, int matches, float secs) {
+        System.IO.Directory.CreateDirectory(dir); dirP = dir; AudioListener.volume = 0; Dictionary<string, int> Names<T>() where T : Object => Resources.FindObjectsOfTypeAll<T>().GroupBy(x => x.name).ToDictionary(g => g.Key, g => g.Count()); Dictionary<string, int> mesh0 = null, mat0 = null, obj0 = null;
+        string Grew(Dictionary<string, int> was, Dictionary<string, int> now) => string.Join(", ", now.Select(x => (x.Key, n: x.Value - (was.TryGetValue(x.Key, out int w) ? w : 0))).Where(x => x.n > 0).OrderByDescending(x => x.n).Take(7).Select(x => x.Key + " +" + x.n));
+        for (int m = 1; m <= matches; m++) {
+            while (G.phase != Phase.Playing || G.Me == null || G.map == null) yield return null; float t0 = Time.realtimeSinceStartup, hop = 0; int n = 0, gcs = System.GC.CollectionCount(0), last = gcs, over25 = 0, over50 = 0; float opening = 0; double made = 0; long mem = System.GC.GetTotalMemory(false); string spikes = ""; bool shot = false;
+            while (G.phase == Phase.Playing && (!Net.isHost || Time.realtimeSinceStartup - t0 < secs)) {
+                if (Net.isHost) foreach (var p in G.players.Values) if (!p.bot) { p.hp = 100; p.invulnUntil = Time.time + 9; if (p.items[(int)Item.Rifle] == 0) p.items[(int)Item.Rifle] = 1; }
+                float el = Time.realtimeSinceStartup - t0; if (el > 12 && el > hop && G.Me.alive) { hop = el + 6; PlayerCtl.I.Teleport(G.map.nodes[(int)(el * 7) % G.map.nodes.Count] + Vector3.up * .3f); } PlayerCtl.I.yaw += Time.unscaledDeltaTime * 50; if (!shot && el > secs - 2) { shot = true; ScreenCapture.CaptureScreenshot($"{dir}/match{m}.png"); }
+                yield return null; float ms = Time.unscaledDeltaTime * 1000; long now = System.GC.GetTotalMemory(false); if (now > mem) made += now - mem; mem = now; int gc = System.GC.CollectionCount(0); if (el <= 2) opening = Mathf.Max(opening, ms); if (el > 2 && n < ft.Length) { ft[n++] = ms; if (ms > 25) over25++; if (ms > 50) over50++; if (ms > 25 && spikes.Length < 400) spikes += $" {el:0.0}s:{ms:0}{(gc != last ? "gc" : "")}"; } last = gc;
+            }
+            float took = Time.realtimeSinceStartup - t0; var all = ft.Take(n).OrderBy(x => x).ToArray(); if (n > 100) Out($"soak {(Net.isHost ? "host" : "friend")} match {m}: {took:0} s, {n / (took - 2):0} fps, half {all[n / 2]:0.0} ms, 1 in 100 {all[n * 99 / 100]:0.0}, 1 in 1000 {all[n * 999 / 1000]:0.0}, worst {all[n - 1]:0}, over 25 ms: {over25}, over 50: {over50}, garbage {made / 1048576 / took:0.00} MB/s, collected {System.GC.CollectionCount(0) - gcs} times, longest frame while it started {opening:0} ms. {spikes}");
+            if (Net.isHost) Net.ToServer(Msg.End, false); while (G.phase != Phase.Lobby) yield return null; yield return new WaitForSecondsRealtime(2.5f); System.GC.Collect(); yield return null; Heap((Net.isHost ? "host" : "friend") + " after match " + m); var a = Names<Mesh>(); var b = Names<Material>(); var c = Names<GameObject>(); if (mesh0 != null) Out($"grew since match 1: meshes [{Grew(mesh0, a)}] materials [{Grew(mat0, b)}] objects [{Grew(obj0, c)}]"); else { mesh0 = a; mat0 = b; obj0 = c; }
+            if (Net.isHost && m < matches) Net.ToServer(Msg.Start, true);
+        }
+        Debug.Log("TEST soak done"); yield return new WaitForSecondsRealtime(Net.isHost ? 4 : 1); Application.Quit();
+    }
     static int blocksSeen => FindObjectsByType<BlockTag>(FindObjectsSortMode.None).Length;
 
     /// -testpix dir: fixed clock and fixed dice, so two versions give (nearly) the same pictures.

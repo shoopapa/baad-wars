@@ -166,18 +166,33 @@ public static class G {
     static readonly Dictionary<Material, (Color c, float emit)> tints = new Dictionary<Material, (Color, float)>(); static bool packed; static Material paint, layer, snow;
     /// The colour behind a material from Mat, to paint on a mesh instead.
     public static bool Tint(Material m, out Color c, out float emit) { bool ok = tints.TryGetValue(m, out var t); c = t.c; emit = t.emit; return ok; }
-    /// One material for all painted meshes, one that shows a finished picture of the interface, one for snow. Null where this app can't have them (Windows, for now): do it the old way then.
+    /// One material for all painted meshes, one that shows a finished picture of the interface, one for snow. Null where this app can't have them (a browser, a very old graphics chip): do it the old way then.
     public static Material Paint { get { Unpack(); return paint; } } public static Material Layer { get { Unpack(); return layer; } } public static Material Snow { get { Unpack(); return snow; } }
     static void Unpack() {
         if (packed) return; packed = true; if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-plain") >= 0) return;
         try {
-            paint = Resources.Load<Material>("GoofyPaint"); layer = Resources.Load<Material>("UILayer"); snow = Resources.Load<Material>("SnowFade"); if (paint && layer || SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Metal) return;
-            FromPack();
+            paint = Resources.Load<Material>("GoofyPaint"); layer = Resources.Load<Material>("UILayer"); snow = Resources.Load<Material>("SnowFade"); if (paint && layer) return; var chip = SystemInfo.graphicsDeviceType; bool mac = chip == UnityEngine.Rendering.GraphicsDeviceType.Metal; if (!mac && chip != UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 && chip != UnityEngine.Rendering.GraphicsDeviceType.Direct3D12) return;
+            FromPack(mac ? ShaderPack.Mac : ShaderPack.Windows); if (!mac) snow = null; // one snowy map, not worth the gamble
             if (paint && !paint.shader.isSupported) paint = null; if (layer && !layer.shader.isSupported) layer = null; if (snow && !snow.shader.isSupported) snow = null;
+            if (paint && !PaintWorks()) { Debug.LogWarning("The paint shader draws the wrong thing here"); paint = null; } if (layer && !LayerWorks()) { Debug.LogWarning("The interface shader draws the wrong thing here"); layer = null; }
         } catch (System.Exception e) { Debug.LogWarning("No shader pack: " + e.Message); paint = layer = snow = null; }
     }
-    static void FromPack() { // looked up by name: every app has this part of Unity, but asking for it in the project settings would make everyone download the game again
-        var t = System.Type.GetType("UnityEngine.AssetBundle, UnityEngine.AssetBundleModule"); if (t == null) return; var b = t.GetMethod("LoadFromMemory", new[] { typeof(byte[]) }).Invoke(null, new object[] { System.Convert.FromBase64String(ShaderPack.Mac) }); if (b == null) return;
+    // Every graphics chip gets to prove it: draw something tiny, look at what came out. A wrong picture means the old way, not an invisible game.
+    static Color[] Try(System.Action draw) {
+        var rt = RenderTexture.GetTemporary(8, 8, 16, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear); var was = RenderTexture.active; RenderTexture.active = rt; GL.Clear(true, true, Color.black); GL.PushMatrix(); GL.LoadPixelMatrix(0, 8, 8, 0); draw(); GL.PopMatrix();
+        var t = new Texture2D(8, 8, TextureFormat.RGBA32, false, true); t.ReadPixels(new Rect(0, 0, 8, 8), 0, 0); t.Apply(); var px = t.GetPixels(); RenderTexture.active = was; RenderTexture.ReleaseTemporary(rt); Object.DestroyImmediate(t); return new[] { px[2 * 8 + 4], px[6 * 8 + 4] }; // low, high
+    }
+    static bool PaintWorks() { // a glowing green square
+        var m = new Mesh { vertices = new[] { new Vector3(0, 0, -1), new Vector3(8, 0, -1), new Vector3(8, 8, -1), new Vector3(0, 8, -1) }, normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back }, triangles = new[] { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 } }; var g = new Color(.05f, .8f, .05f, 1); m.colors = new[] { g, g, g, g };
+        var px = Try(() => { if (paint.SetPass(0)) Graphics.DrawMeshNow(m, Matrix4x4.identity); }); Object.DestroyImmediate(m); foreach (var c in px) if (c.g < .5f || c.r > c.g * .7f || c.b > c.g * .7f) return false; return true;
+    }
+    static bool LayerWorks() { // red over the top half, and the right way up
+        var px = Try(() => { layer.mainTexture = Texture2D.whiteTexture; layer.SetPass(0); GL.Begin(GL.QUADS); GL.Color(Color.red); foreach (var (x, y) in new[] { (0, 0), (8, 0), (8, 4), (0, 4) }) { GL.TexCoord2(0, 0); GL.Vertex3(x, y, 0); } GL.End(); }); return px[1].r > .8f && px[1].g < .2f && px[0].r < .2f;
+    }
+    /// For the log: how this computer draws.
+    public static string Drawing => $"{SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, {(Paint ? "fast" : "slow")} models, {(Layer ? "fast" : "slow")} interface";
+    static void FromPack(string pack) { // looked up by name: every app has this part of Unity, but asking for it in the project settings would make everyone download the game again
+        var t = System.Type.GetType("UnityEngine.AssetBundle, UnityEngine.AssetBundleModule"); if (t == null) return; var b = t.GetMethod("LoadFromMemory", new[] { typeof(byte[]) }).Invoke(null, new object[] { System.Convert.FromBase64String(pack) }); if (b == null) return;
         Material Get(string n) => t.GetMethod("LoadAsset", new[] { typeof(string), typeof(System.Type) }).Invoke(b, new object[] { n, typeof(Material) }) as Material; paint = Get("GoofyPaint"); layer = Get("UILayer"); snow = Get("SnowFade"); t.GetMethod("Unload", new[] { typeof(bool) }).Invoke(b, new object[] { false });
     }
     /// New (uncached) transparent material; set .color alpha to fade.

@@ -50,7 +50,7 @@ public static class Royale {
     public class Thing { public int id, count, by; public Item item; public Vector3 pos; public float at; public GameObject go; public Transform spin; }
     public class Box { public int id; public Vector3 pos; public float yaw, landAt; public bool open, crate; public GameObject go; } // a chest, or a supply drop
     public static readonly Dictionary<int, Thing> things = new Dictionary<int, Thing>(); public static readonly Dictionary<int, Box> boxes = new Dictionary<int, Box>(); const int CRATE = 1000;
-    public static void Clear() { stage = -1; foreach (var t in things.Values) if (t.go) Object.Destroy(t.go); foreach (var b in boxes.Values) if (b.go) Object.Destroy(b.go); things.Clear(); boxes.Clear(); if (wall) Object.Destroy(wall.gameObject); wall = null; eyes.Clear(); }
+    public static void Clear() { stage = -1; foreach (var t in things.Values) if (t.go) Object.Destroy(t.go); foreach (var b in boxes.Values) if (b.go) Object.Destroy(b.go); things.Clear(); boxes.Clear(); if (wall) Object.Destroy(wall.gameObject); wall = null; foreach (var e in eyes) if (e) Object.Destroy(e.gameObject); eyes.Clear(); }
 
     static readonly (Item item, int count, int floor, int chest)[] GunOdds = { (Item.Pistol, 1, 22, 5), (Item.Smg, 1, 15, 14), (Item.Shotgun, 1, 14, 14), (Item.Cannon, 1, 11, 13), (Item.Ewezi, 1, 10, 13) }; // rifles and snipers are counted out, see below
     static readonly (Item item, int count, int floor, int chest)[] ExtraOdds = { (Item.Bandage, 3, 28, 0), (Item.Mini, 2, 26, 0), (Item.Big, 1, 12, 0), (Item.Bucket, 1, 11, 24), (Item.Helm, 1, 3, 14), (Item.Frag, 2, 8, 14), (Item.Smoke, 2, 5, 8), (Item.Pearl, 1, 3, 10), (Item.SheepBomb, 1, 2, 10), (Item.Grapple, 1, 3, 12) };
@@ -83,7 +83,7 @@ public static class Royale {
     public static int NewCrate(int i) => CRATE + i;
 
     // ---------- what everyone sees, every frame ----------
-    static Transform wall; static readonly List<Transform> eyes = new List<Transform>(); static float nextFar, nextCough; static float fogNear, fogFar; static Color fogTint; static bool foggy;
+    static Transform wall; static Mesh wallMesh; static readonly Material[] wallMats = new Material[4]; static readonly List<Transform> eyes = new List<Transform>(); static float nextFar, nextCough; static float fogNear, fogFar; static Color fogTint; static bool foggy;
     static readonly Color Purple = new Color(.42f, .3f, .55f);
     public static void Tick() {
         var c = PlayerCtl.I ? PlayerCtl.I.cam.transform : null; if (!c || stage < 0) return; float t = Time.time; var at = c.position;
@@ -104,12 +104,12 @@ public static class Royale {
         const int N = 64; const float TOP = 130; wall = Models.Root("Wolf Fog", G.map.root).transform; var v = new List<Vector3>(); var tri = new List<int>();
         for (int i = 0; i <= N; i++) { float a = i * 6.2832f / N; var p = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); v.Add(p); v.Add(p + Vector3.up * TOP); }
         for (int i = 0; i < N; i++) { int a = i * 2; tri.AddRange(new[] { a, a + 1, a + 2, a + 2, a + 1, a + 3, a, a + 2, a + 1, a + 2, a + 3, a + 1 }); } // both sides
-        var m = new Mesh { name = "Fog" }; m.SetVertices(v); m.SetTriangles(tri, 0); m.normals = v.Select(p => Vector3.up).ToArray(); /* lit from above, the same all the way round */ m.RecalculateBounds();
-        foreach (var (size, high, a) in new[] { (1f, 1f, .28f), (1.012f, .5f, .3f), (1.024f, .37f, .34f), (1.036f, .3f, .34f) }) { /* thickest near the ground */ var o = Models.Root("Side", wall); o.transform.localScale = new Vector3(size, high, size); o.AddComponent<MeshFilter>().sharedMesh = m; o.AddComponent<MeshRenderer>().sharedMaterial = G.FadeMat(new Color(.74f, .5f, 1f, a)); }
+        var m = wallMesh; if (!m) { m = wallMesh = new Mesh { name = "Fog" }; m.SetVertices(v); m.SetTriangles(tri, 0); m.normals = v.Select(p => Vector3.up).ToArray(); /* lit from above, the same all the way round */ m.RecalculateBounds(); } int k = 0;
+        foreach (var (size, high, a) in new[] { (1f, 1f, .28f), (1.012f, .5f, .3f), (1.024f, .37f, .34f), (1.036f, .3f, .34f) }) { /* thickest near the ground */ var o = Models.Root("Side", wall); o.transform.localScale = new Vector3(size, high, size); o.AddComponent<MeshFilter>().sharedMesh = m; o.AddComponent<MeshRenderer>().sharedMaterial = wallMats[k] ? wallMats[k] : wallMats[k] = G.FadeMat(new Color(.74f, .5f, 1f, a)); k++; }
         eyes.Clear(); for (int i = 0; i < 14; i++) { var e = Models.Root("Eyes", G.map.root).transform; foreach (int s in new[] { -1, 1 }) G.Prim(PrimitiveType.Sphere, e, new Vector3(s * .22f, 0, 0), new Vector3(.2f, .13f, .1f), new Color(1, .85f, .2f), false, new Vector3(0, 0, s * 20), 1.5f); eyes.Add(e); }
     }
-    public static GameObject Show(Thing x) {
-        var g = Models.Root("Loot", G.map.root); g.transform.position = x.pos; x.spin = Models.Root("Spin", g.transform).transform; var m = Models.Weapon(x.item, x.spin); foreach (var c in m.GetComponentsInChildren<Collider>()) { c.enabled = false; Object.Destroy(c); }
+    public static GameObject Show(Thing x, Transform on = null) {
+        var g = Models.Root("Loot", on ? on : G.map.root); g.transform.position = x.pos; x.spin = Models.Root("Spin", g.transform).transform; var m = Models.Weapon(x.item, x.spin); foreach (var c in m.GetComponentsInChildren<Collider>()) { c.enabled = false; Object.Destroy(c); }
         bool gun = G.Gun(x.item) != null; m.transform.localScale *= gun ? 1.5f : Throws(x.item) || x.item == Item.Grapple ? 1.2f : 1.35f; if (gun) m.transform.localPosition = Vector3.back * .35f; int rare = Rarity(x.item); var haze = RoyaleModels.Haze(g.transform, RareColors[rare], .8f + rare * .1f); if (Physics.Raycast(x.pos + Vector3.up * .6f, Vector3.down, out var h, 1.5f, ~(1 << 2), QueryTriggerInteraction.Ignore) && !h.rigidbody) haze.SetPositionAndRotation(h.point, Quaternion.FromToRotation(Vector3.up, h.normal)); // lies along the slope
         g.SetActive(false); return g;
     }

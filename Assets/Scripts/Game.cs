@@ -27,7 +27,7 @@ public partial class Game : MonoBehaviour {
 #else
         Application.targetFrameRate = 144; QualitySettings.shadowDistance = 90; Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount = Mathf.Min(2, Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount); /* waking every core for this little work costs more than it saves */
 #endif
-        PlayerCtl.Create(); ToMenu(); AutoArgs(); if (Web.On) UI.I.WebStart(); startedAt = Time.realtimeSinceStartup;
+        PlayerCtl.Create(); ToMenu(); AutoArgs(); if (Web.On) UI.I.WebStart(); startedAt = Time.realtimeSinceStartup; Debug.Log("Drawing with " + G.Drawing);
         if (Loader.PendingIp != null) { var ip = Loader.PendingIp; Loader.PendingIp = null; Net.Join(ip, Loader.PendingName); }
     }
     void AutoArgs() {
@@ -56,6 +56,7 @@ public partial class Game : MonoBehaviour {
             if (a[i] == "-testmenu") StartCoroutine(GetComponent<UI>().TestMenu(a[i + 1]));
             if (a[i] == "-testskins") StartCoroutine(GetComponent<UI>().TestSkins(a[i + 1]));
             if (a[i] == "-testperf") StartCoroutine(GetComponent<UI>().TestPerf(a[i + 1]));
+            if (a[i] == "-testsoak") StartCoroutine(GetComponent<UI>().TestSoak(a[i + 1], int.Parse(a[i + 2]), float.Parse(a[i + 3])));
             if (a[i] == "-testnet") StartCoroutine(GetComponent<UI>().TestNet(a[i + 1], float.Parse(a[i + 2])));
             if (a[i] == "-testpix") StartCoroutine(GetComponent<UI>().TestPix(a[i + 1]));
             if (a[i] == "-testcrouch") StartCoroutine(GetComponent<UI>().TestCrouch(a[i + 1]));
@@ -149,10 +150,10 @@ public partial class Game : MonoBehaviour {
     static void ResetTeams() { for (int i = 0; i < G.MAX_TEAMS; i++) G.teams[i] = new TeamInfo(); }
     void ClearWorld() {
         foreach (var b in blocks.Values) Destroy(b); blocks.Clear(); blockHp.Clear(); blockTeam.Clear(); foreach (var p in piles.Values) Destroy(p.gameObject); piles.Clear(); Ragdoll.Clear(); Royale.Clear(); Royale.ClearSky();
-        if (G.map != null && G.map.root) { G.map.root.gameObject.SetActive(false); Destroy(G.map.root.gameObject); } G.map = null; builtMap = -1; System.Array.Clear(shownWool, 0, shownWool.Length);
+        if (RoyaleMap.Is(G.map)) RoyaleMap.Hide(); else if (G.map != null && G.map.root) { G.map.root.gameObject.SetActive(false); Destroy(G.map.root.gameObject); } G.map = null; builtMap = -1; System.Array.Clear(shownWool, 0, shownWool.Length);
     }
     void BuildMap(int idx, bool skyOnly = false) {
-        ClearWorld(); G.mapIndex = idx; G.map = Maps.Build(idx, skyOnly); builtMap = idx; builtSky = skyOnly; G.map.gravity = BattleRules.Now.Gravity(G.map.gravity); Physics.gravity = new Vector3(0, G.map.gravity, 0); if (skyOnly) return;
+        ClearWorld(); G.mapIndex = idx; G.map = Maps.Build(idx, skyOnly); builtMap = idx; builtSky = skyOnly; G.map.gravity = BattleRules.Now.Gravity(G.map.gravity); Physics.gravity = new Vector3(0, G.map.gravity, 0); if (skyOnly || G.Royale) return;
         for (int t = 0; t < G.map.bed.Length; t++) { // none in the battle royale
             var face = Quaternion.LookRotation(Flat(G.map.spawn[t])); // headboard to the fence: whoever comes over sees the blanket and the pillow
             var b = Models.Bed(t, G.map.root); b.transform.SetPositionAndRotation(G.map.bed[t], face); b.AddComponent<BedTag>().team = t; beds[t] = b; Batch.Weld(b.transform); b.AddComponent<Own>();
@@ -162,11 +163,21 @@ public partial class Game : MonoBehaviour {
     }
     static Vector3 Flat(Vector3 v) { v.y = 0; return v.sqrMagnitude < .01f ? Vector3.forward : v.normalized; }
 
+    // A computer that can't keep up gets plainer pictures: first no smoothed edges, then shadows only close by, then none.
+    int easy, slowFrames, slowTimes; float slowAt; public static bool AlwaysPretty;
+    void Ease() {
+        slowFrames++; float now = Time.unscaledTime; if (now < slowAt + 4) return; float fps = slowFrames / (now - slowAt); slowFrames = 0; slowAt = now;
+        if (easy > 2 || AlwaysPretty || UI.HoldCaps || G.phase != Phase.Playing || !Application.isFocused || Time.time - G.matchStart < 12) { slowTimes = 0; return; } // the first seconds of a match don't count
+        slowTimes = fps < 48 ? slowTimes + 1 : 0; if (slowTimes < 2) return; slowTimes = 0; easy++; if (easy == 1) QualitySettings.antiAliasing = 0; else if (easy == 2) { QualitySettings.shadowDistance = 35; QualitySettings.shadowCascades = 2; } else QualitySettings.shadows = ShadowQuality.Disable; Debug.Log($"Only {fps:0} fps: plainer pictures, step {easy}");
+    }
+
     void Update() {
-        Net.Poll();
+        Ease();
+        Net.Poll(); if (G.Royale && G.phase == Phase.Lobby) RoyaleMap.Prepare();
         if (startedAt > 0 && !healthy && Time.realtimeSinceStartup > startedAt + 1) { healthy = true; Loader.Healthy(); }
         if (G.phase == Phase.Menu && Time.unscaledTime > nextUpdateCheck) { nextUpdateCheck = Time.unscaledTime + 2; if (Loader.NewerReady()) { Net.Shutdown(); Net.status = "Updating..."; Loader.Swap(); return; } }
-        foreach (var p in G.players.Values) if (p.avatar) { p.avatar.SetTarget(p.pos, p.yaw, p.pitch); p.avatar.SetHeld(p.held); }
+        int make = G.Royale && G.phase == Phase.Playing ? 2 : 0; // sheep a frame, while everyone's still up in the air
+        foreach (var p in G.players.Values) { if (!p.avatar && make > 0 && p.alive && p.id != G.myId) { make--; p.avatar = Avatar3D.Create(p); p.avatar.Refresh(p); } if (p.avatar) { p.avatar.SetTarget(p.pos, p.yaw, p.pitch); p.avatar.SetHeld(p.held); } }
         if (G.phase == Phase.Playing && Time.time > nextState) {
             nextState = Time.time + .033f; var c = PlayerCtl.I; var me = G.Me;
             if (me != null && me.alive) { me.pos = c.transform.position; me.yaw = c.BodyYaw; me.pitch = me.emote >= 0 ? 0 : c.pitch; me.held = c.held; me.grappling = c.grappling; me.hook = c.hook; me.scoped = c.scoped; me.crouch = c.Crouched; if (!Net.isHost) Sync.SendMine(me); }
@@ -351,7 +362,7 @@ public partial class Game : MonoBehaviour {
                 int id = k.I(); if (!G.players.TryGetValue(id, out var p)) G.players[id] = p = new PlayerInfo { id = id }; bool wasAlive = p.alive || (Net.isHost && p.avatar && p.avatar.gameObject.activeSelf); int oldHp = p.hp;
                 p.name = k.S(); p.skin = Skin.Clean(k.S()); p.team = k.I(); p.bot = k.B(); p.hp = k.I(); p.alive = k.B(); p.eliminated = k.B(); p.invulnUntil = Time.time + k.F(); p.respawnAt = Time.time + k.F(); p.kills = k.I(); p.deaths = k.I(); p.beds = k.I(); p.shield = k.I(); p.helmet = k.I(); p.hat = k.I(); p.knocked = k.B(); p.gliding = k.B(); p.usingItem = k.B(); p.bleedAt = Time.time + k.F(); p.dealt = k.F();
                 for (int i = 0; i < 3; i++) p.res[i] = k.I(); for (int i = 0; i < G.ITEMS; i++) p.items[i] = k.I();
-                if (id != G.myId && G.phase == Phase.Playing) { if (!p.avatar) p.avatar = Avatar3D.Create(p); p.avatar.Refresh(p); }
+                if (id != G.myId && G.phase == Phase.Playing) { if (!p.avatar && !(G.Royale && Time.time - G.matchStart < 2)) p.avatar = Avatar3D.Create(p); if (p.avatar) p.avatar.Refresh(p); } // two dozen at once is a hiccup: see Update
                 bool died = !p.alive && deadShown.Add(id); if (died) p.emote = -1; if (p.alive) deadShown.Remove(id);
                 if (died && G.phase == Phase.Playing) { var fling = Vector3.up * 6 + Random.insideUnitSphere * 4; if (id == G.myId) PlayerCtl.I.Fall(p, fling); else if (p.avatar) p.avatar.Fall(fling); p.crouch = false; if (id == G.myId) { PlayerCtl.I.SetAlive(false); Sfx.Play2D("died"); } }
                 break; }

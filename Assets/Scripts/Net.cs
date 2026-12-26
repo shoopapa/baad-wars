@@ -162,7 +162,7 @@ public static class Net {
     }
 
     // ---------- the quick lane: key(4) kind(1) then the packet. Both sides keep saying hello, and use it only while the other one answers ----------
-    const byte HI = 0, YO = 1, STATE = 2; static Socket udp; static uint key; static readonly byte[] rx = new byte[9000], tx = new byte[9000]; static float heard = -9, nextHi, nextReport; static int hiSeq, got, ping, worst, asked; static float hiAt; static long bytes, packets;
+    const byte HI = 0, YO = 1, STATE = 2; static Socket udp; static uint key; static readonly byte[] rx = new byte[9000], tx = new byte[9000]; static float heard = -9, nextHi, nextReport; static int hiSeq, got, ping, worst, asked, frames, fps, slowest; static float hiAt, fpsAt; static long bytes, packets;
     public static int Friends { get { int n = 0; foreach (var c in conns) if (c.id >= 0) n++; return n; } }
     static Socket Udp() { var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { Blocking = false, ReceiveBufferSize = 1 << 18, SendBufferSize = 1 << 17 }; try { s.IOControl(-1744830452, new byte[4], null); } catch { } return s; } // Windows: a friend who vanished must not break the socket
     static void Link(Pk k) { key = (uint)k.I(); try { udp = Udp(); udp.Connect(new IPEndPoint(server.ip, PORT)); } catch (Exception e) { udp = null; Debug.LogWarning("Net: no UDP, " + e.Message); } nextHi = 0; heard = -9; hiSeq = got = ping = worst = asked = 0; }
@@ -174,7 +174,7 @@ public static class Net {
         foreach (var c in conns) if (c.id >= 0 && !c.dead) { if (udp != null && c.ep != null && now < c.fastUntil) { Array.Copy(b, 0, tx, 5, n); Raw(c.key, STATE, n, c.ep); } else if (!c.Backlog) c.Send(Frame(Msg.State, b, n)); }
     }
     static void PollFast() {
-        if (udp == null) return; float now = Time.unscaledTime;
+        if (udp == null) return; float now = Time.unscaledTime; frames++; slowest = Mathf.Max(slowest, (int)(Time.unscaledDeltaTime * 1000)); if (now > fpsAt + 2) { fps = (int)(frames / (now - fpsAt)); frames = 0; fpsAt = now; }
         for (int i = 0; i < 1000; i++) {
             int n; EndPoint from = Any; try { if (udp.Available <= 0) break; n = isHost ? udp.ReceiveFrom(rx, 0, rx.Length, SocketFlags.None, ref from) : udp.Receive(rx, 0, rx.Length, SocketFlags.None); } catch (SocketException) { continue; } catch { break; }
             if (n < 5) continue; uint k = BitConverter.ToUInt32(rx, 0); byte kind = rx[4];
@@ -182,13 +182,13 @@ public static class Net {
                 if (!isHost) { if (k != key || server == null) continue; heard = now; if (kind == STATE) Sync.FromHost(rx, 5, n); else if (kind == YO && n >= 6 && rx[5] == (byte)hiSeq) { got++; ping = (int)((Time.realtimeSinceStartup - hiAt) * 1000); worst = Mathf.Max(worst, ping); } continue; }
                 Conn c = null; foreach (var x in conns) if (x.id >= 0 && x.key == k) c = x; if (c == null || !((IPEndPoint)from).Address.Equals(c.ip)) continue; c.ep = from; c.heard = now;
                 if (kind == STATE) Sync.FromFriend(c.id, c.clock, rx, 5, n);
-                else if (kind == HI && n >= 11) { c.fastUntil = rx[6] != 0 ? now + 2 : -9; c.report = $"ping {rx[7] | rx[8] << 8} ms, worst {rx[9] | rx[10] << 8}"; tx[5] = rx[5]; Raw(k, YO, 1, from); }
+                else if (kind == HI && n >= 11) { c.fastUntil = rx[6] != 0 ? now + 2 : -9; c.report = $"ping {rx[7] | rx[8] << 8} ms, worst {rx[9] | rx[10] << 8}" + (n >= 14 ? $", {rx[11]} fps, slowest frame {rx[12] * 10} ms, {(rx[13] != 0 ? "fast" : "slow")} models" : ""); tx[5] = rx[5]; Raw(k, YO, 1, from); }
             } catch (Exception e) { Debug.LogException(e); }
         }
-        if (!isHost && server != null && now > nextHi) { nextHi = now + .5f; hiSeq++; asked++; hiAt = Time.realtimeSinceStartup; tx[5] = (byte)hiSeq; tx[6] = (byte)(now - heard < 2 ? 1 : 0); tx[7] = (byte)ping; tx[8] = (byte)(ping >> 8); tx[9] = (byte)worst; tx[10] = (byte)(worst >> 8); Raw(key, HI, 6, null); }
-        if (now > nextReport) { // for finding out whose Wi-Fi is the bad one
+        if (!isHost && server != null && now > nextHi) { nextHi = now + .5f; hiSeq++; asked++; hiAt = Time.realtimeSinceStartup; tx[5] = (byte)hiSeq; tx[6] = (byte)(now - heard < 2 ? 1 : 0); tx[7] = (byte)ping; tx[8] = (byte)(ping >> 8); tx[9] = (byte)worst; tx[10] = (byte)(worst >> 8); tx[11] = (byte)Mathf.Min(fps, 255); tx[12] = (byte)Mathf.Min(slowest / 10, 255); tx[13] = (byte)(G.Paint ? 1 : 0); Raw(key, HI, 9, null); }
+        if (now > nextReport) { // for finding out whose Wi-Fi is the bad one, or whose computer
             if (nextReport > 0 && G.phase == Phase.Playing) { string who = isHost ? string.Join("; ", conns.FindAll(c => c.id >= 0).ConvertAll(c => $"{(G.players.TryGetValue(c.id, out var p) ? p.name : "?")} {(c.web ? "in a browser" : now < c.fastUntil ? c.report : "no UDP")}")) : $"ping {ping} ms, worst {worst}, {asked - got} of {asked} lost"; if (who != "") Debug.Log($"Net: {bytes / 15 / 1000f:0.0} KB/s and {packets / 15} packets/s out. {who}"); }
-            nextReport = now + 15; bytes = packets = 0; worst = 0; got = asked = 0;
+            nextReport = now + 15; bytes = packets = 0; worst = slowest = 0; got = asked = 0;
         }
     }
     static readonly EndPoint Any = new IPEndPoint(IPAddress.Any, 0);

@@ -181,4 +181,8 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 **Keeping it fast:**
 - Models are built from many small shapes. `Batch.Weld` turns things that never move into one mesh, `Batch.Kit` does it for a model that exists many times, `Batch.Joint` for a moving limb. Put the `Own` marker on anything that moves or disappears by itself, or it gets welded to the ground.
 - Draw menus and HUD only with `Fill`, `Box`, `Txt`, `Lbl`, `Round`, `Img`, `Pic`, `Btn` and `Field`. The game keeps the finished picture of whatever didn't change; anything drawn directly with `GUI.` ends up underneath it.
-- New shaders live in `Assets/Shaders` and travel inside the update (Baad Wars > Pack shaders after a change). That works on Macs only. Windows uses the older, slower way of drawing unless the folder's files move to `Assets/Resources`, which makes everyone download the game again.
+- New shaders live in `Assets/Shaders` and travel inside the update, once for Mac and once for Windows (Baad Wars > Pack shaders after a change; it needs `com.unity.modules.assetbundle` in the package list for that moment only). Each computer tries them out on a tiny picture first, and draws the older, slower way if it looks wrong. `-plain` shows that way.
+- The battle royale map is built once, bit by bit in the lobby, and kept for the next match (`RoyaleMap.Prepare`, `Show`, `Hide`). Nothing in it may break or change during a match; what a match adds to it is thrown away.
+- A computer that stays under 48 fps gets plainer pictures by itself (`Game.Ease`).
+- Somebody stutters? The host's log has a line every 15 seconds with each friend's ping, fps, slowest frame and whether their models are drawn the fast way.
+- `-royalelobby squad=1,flock=4 -autostart 1 -testsoak dir 5 70` and `-autojoin 127.0.0.1 -testsoak dir2 5 70` play five matches in a row and write down memory and smoothness after each.

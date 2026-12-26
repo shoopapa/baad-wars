@@ -78,7 +78,7 @@ public static partial class RoyaleMap {
     }
     static readonly Transform[] solid = new Transform[CHUNKS * CHUNKS], fine = new Transform[CHUNKS * CHUNKS], soil = new Transform[CHUNKS * CHUNKS]; // per chunk: things, small things (no shadow, gone from afar), the ground
     static int Chunk(Vector3 w) => Mathf.Clamp((int)((w.z + EDGE) / (PER * CELL)), 0, CHUNKS - 1) * CHUNKS + Mathf.Clamp((int)((w.x + EDGE) / (PER * CELL)), 0, CHUNKS - 1);
-    static void Land() {
+    static System.Collections.IEnumerable Land() {
         for (int j = 0; j <= N; j++) for (int i = 0; i <= N; i++) { float x = i * CELL - EDGE, z = j * CELL - EDGE; int k = j * (N + 1) + i; H[k] = Shape(x, z); pd[k] = OffPath(x, z); rd[k] = Off(river, x, z); }
         var v = new List<Vector3>(); var order = new List<Color>(); var tris = new Dictionary<Color, List<int>>();
         for (int c = 0; c < CHUNKS * CHUNKS; c++) {
@@ -91,7 +91,7 @@ public static partial class RoyaleMap {
                 }
             }
             var mesh = new Mesh { name = "Ground", subMeshCount = order.Count }; mesh.SetVertices(v); for (int s = 0; s < order.Count; s++) mesh.SetTriangles(tris[order[s]], s); mesh.RecalculateNormals(); mesh.RecalculateBounds(); Batch.Bin(root).Add(mesh);
-            var o = Models.Root("Land", soil[c]); o.AddComponent<MeshFilter>().sharedMesh = mesh; o.AddComponent<MeshRenderer>().sharedMaterials = order.ConvertAll(x => G.Mat(x)).ToArray(); o.AddComponent<MeshCollider>().sharedMesh = mesh;
+            var o = Models.Root("Land", soil[c]); o.AddComponent<MeshFilter>().sharedMesh = mesh; o.AddComponent<MeshRenderer>().sharedMaterials = order.ConvertAll(x => G.Mat(x)).ToArray(); o.AddComponent<MeshCollider>().sharedMesh = mesh; yield return null;
         }
     }
     /// The river's surface, always at height 0. The banks do the rest.
@@ -180,22 +180,36 @@ public static partial class RoyaleMap {
     }
 
     // ---------- all of it ----------
-    public static MapInfo Build(Transform to, bool skyOnly) {
-        root = to; rng = new System.Random(94); info = new MapInfo { name = G.MapNames[G.ROYALE_MAP], root = root, voidY = -40, gravity = -22, radius = 127, sky = C(.6f, .82f, .97f), height = Height, spawn = new[] { Vector3.zero }, bed = new Vector3[0], shop = new Vector3[0], gen = new Vector3[0] };
-        SheepMob.floorY = info.voidY; Sky(); if (skyOnly) { info.height = (x, z) => 0; return info; }
-        life = root.gameObject.AddComponent<RoyaleLife>(); taken.Clear(); ghost = false; Land(); Water(); info.spawn[0] = V(0, Height(0, 0), 0);
+    static MapInfo Info(Transform to) => new MapInfo { name = G.MapNames[G.ROYALE_MAP], root = to, voidY = -40, gravity = -22, radius = 127, sky = C(.6f, .82f, .97f), height = Height, spawn = new[] { Vector3.zero }, bed = new Vector3[0], shop = new Vector3[0], gen = new Vector3[0] };
+    /// Just the light, for the lobby.
+    public static MapInfo SkyOnly(Transform to) { var i = Info(to); i.height = (x, z) => 0; Sky(i); return i; }
+    // It's the same valley every time and nothing in it breaks, so it's built once and kept: hidden in the lobby, back for the next match.
+    // Built bit by bit while everybody's in the lobby, so a slow computer doesn't freeze when the match starts.
+    static MapInfo kept; static System.Collections.IEnumerator making; static int kids;
+    /// Build for a few milliseconds. The lobby calls this every frame.
+    public static void Prepare() { if (making == null && kept != null && kept.root) return; making ??= Make(); var w = System.Diagnostics.Stopwatch.StartNew(); while (w.ElapsedMilliseconds < 5) if (!making.MoveNext()) { making = null; Hide(); return; } }
+    /// The whole valley, ready to play in.
+    public static MapInfo Show() { if (making == null && (kept == null || !kept.root)) making = Make(); if (making != null) { while (making.MoveNext()) { } making = null; } kept.gravity = -22; kept.root.gameObject.SetActive(true); Sky(kept); return kept; }
+    public static bool Is(MapInfo m) => m != null && m == kept;
+    /// Put it away, without whatever the match left lying about.
+    public static void Hide() { var r = kept.root; for (int i = r.childCount - 1; i >= kids; i--) UnityEngine.Object.Destroy(r.GetChild(i).gameObject); r.gameObject.SetActive(false); }
+    /// Another map is coming: give the memory back.
+    public static void Forget() { making = null; if (kept != null && kept.root) { kept.root.gameObject.SetActive(false); UnityEngine.Object.Destroy(kept.root.gameObject); } kept = null; }
+    static System.Collections.IEnumerator Make() {
+        root = new GameObject("Map " + G.MapNames[G.ROYALE_MAP]).transform; rng = new System.Random(94); kept = info = Info(root);
+        life = root.gameObject.AddComponent<RoyaleLife>(); life.enabled = false; taken.Clear(); ghost = false; foreach (var _ in Land()) yield return null; Water(); info.spawn[0] = V(0, Height(0, 0), 0);
         foreach (var p in At) info.areas.Add(new Area { name = p.name, tagline = p.tag, pos = V(p.x, p.y, p.z), radius = p.r });
-        void Go(int i, Action f) { Start(At[i].name, At[i].x, At[i].z, At[i].yaw); g.position = V(At[i].x, At[i].y, At[i].z); f(); }
-        Go(CASTLE, Castle); Go(VILLAGE, Village); Go(ABBEY, Abbey); Go(FARM, Farm); Go(CAMP, Camp); Go(ARENA, Arena); Go(WHARF, Wharf); Go(HENGE, Henge); Go(QUARRY, Quarry);
-        Wilds(); Edge(); Heavens();
+        int n = 0; foreach (var f in new Action[] { Castle, Village, Abbey, Farm, Camp, Arena, Wharf, Henge, Quarry }) { var p = At[n++]; Start(p.name, p.x, p.z, p.yaw); g.position = V(p.x, p.y, p.z); f(); yield return null; } // the same order as the names above
+        Wilds(); yield return null; Edge(); Heavens(); yield return null;
         for (int c = 0; c < solid.Length; c++) {
             foreach (var r in solid[c].GetComponentsInChildren<MeshRenderer>()) { var b = r.bounds.size; if (b.x + b.y + b.z < 2.5f && !r.GetComponent<Collider>() && r.GetComponentInParent<Own>().transform == solid[c]) r.transform.SetParent(fine[c], true); }
-            Batch.Weld(solid[c]); Batch.Weld(fine[c]); Batch.Weld(soil[c]); life.Add(fine[c], null, 0, 72); foreach (var t in new[] { fine[c], soil[c] }) foreach (var r in t.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            Batch.Weld(solid[c]); yield return null; Batch.Weld(fine[c]); Batch.Weld(soil[c]); life.Add(fine[c], null, 0, 72); foreach (var t in new[] { fine[c], soil[c] }) foreach (var r in t.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = ShadowCastingMode.Off; yield return null;
         }
-        life.Ready(); g = null; return info;
+        Batch.Weld(root); life.Ready(); life.enabled = true; g = null; kids = root.childCount;
+        foreach (Item i in Enum.GetValues(typeof(Item))) { yield return null; UnityEngine.Object.Destroy(Royale.Show(new Royale.Thing { item = i, pos = V(0, -50, 0) }, root)); } yield return null; UnityEngine.Object.Destroy(RoyaleModels.Chest(root)); UnityEngine.Object.Destroy(RoyaleModels.Crate(root)); // the first one of each takes longest, so get that over with
     }
-    static void Sky() {
-        var l = new GameObject("Sun").AddComponent<Light>(); l.transform.SetParent(root, false); l.type = LightType.Directional; l.shadows = LightShadows.Soft; l.shadowStrength = .72f; l.intensity = .8f; l.color = C(1f, .94f, .8f); l.transform.eulerAngles = V(44, -38, 0);
+    static void Sky(MapInfo info) {
+        SheepMob.floorY = info.voidY; var old = info.root.Find("Sun"); var l = old ? old.GetComponent<Light>() : new GameObject("Sun").AddComponent<Light>(); l.transform.SetParent(info.root, false); l.type = LightType.Directional; l.shadows = LightShadows.Soft; l.shadowStrength = .72f; l.intensity = .8f; l.color = C(1f, .94f, .8f); l.transform.eulerAngles = V(44, -38, 0);
         RenderSettings.skybox = null; RenderSettings.sun = l; RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = C(.43f, .43f, .52f);
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = info.sky; RenderSettings.fogStartDistance = 120; RenderSettings.fogEndDistance = 480;
         var cam = Camera.main; if (cam) { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = info.sky; }
