@@ -1,9 +1,10 @@
-// The five guns: our own designs, dark metal with black or wood parts. Looks only: damage, fire rate and recoil are in Core.cs.
+// The nine guns, the last four only for the battle royale: our own designs, dark metal with black or wood parts. Looks only: damage, fire rate and recoil are in Core.cs.
 // Each one is a body plus the bits that move (slide, pump or bolt, and the magazine). GunRig moves them in time with the shot and reload sounds.
 using UnityEngine;
 
 public static partial class Models {
-    static readonly Color Gunmetal = new Color(.27f, .28f, .33f), Blued = new Color(.19f, .2f, .24f), Polymer = new Color(.13f, .13f, .155f), Bright = new Color(.62f, .65f, .71f), Hole = new Color(.03f, .03f, .04f), Walnut = new Color(.4f, .22f, .12f), Pale = new Color(.52f, .31f, .17f), Brass = new Color(.9f, .68f, .25f), ShellRed = new Color(.8f, .14f, .12f), Glass = new Color(.25f, .6f, .75f);
+    static readonly Color Gunmetal = new Color(.27f, .28f, .33f), Blued = new Color(.19f, .2f, .24f), Polymer = new Color(.13f, .13f, .155f), Bright = new Color(.62f, .65f, .71f), Hole = new Color(.03f, .03f, .04f), Walnut = new Color(.4f, .22f, .12f), Pale = new Color(.52f, .31f, .17f), Brass = new Color(.9f, .68f, .25f), ShellRed = new Color(.8f, .14f, .12f), Glass = new Color(.25f, .6f, .75f),
+        Nickel = new Color(.44f, .46f, .52f), BarnRed = new Color(.62f, .15f, .13f), TagYellow = new Color(1f, .82f, .12f), Horn = new Color(.86f, .78f, .62f);
 
     static Vector4 P(float z, float y, float h, float w) => new Vector4(z, y, h, w);
     /// A bar that follows a path in the side view. Each point: z, y, half its thickness across the path, half its width. Long edges are cut off by bevel.
@@ -25,7 +26,10 @@ public static partial class Models {
     static void Handle(Transform t, float z, float y, float len, float fat, float guard) {
         Vector2 top = new Vector2(z, y), low = new Vector2(z - len * .3f, y - len); Bar(t, Polymer, .007f, P(top.x, top.y, fat, .017f), P(Mathf.Lerp(top.x, low.x, .3f) - .003f, y - len * .3f, fat * .88f, .017f), P(low.x, low.y, fat, .019f));
         for (int i = 0; i < 6; i++) { var q = Vector2.Lerp(top, low, .24f + i * .125f); Pair(t, .0182f, q.y, q.x - .002f, V(.004f, .0062f, fat * 1.35f), Gunmetal, V(17, 0, 0)); }
-        float a = z + fat, b = a + guard; Bar(t, Blued, 0, P(a - .004f, y - .012f, .004f, .008f), P(a + .004f, y - .036f, .004f, .008f), P(a + guard * .4f, y - .047f, .004f, .008f), P(b - .012f, y - .042f, .004f, .008f), P(b, y + .006f, .004f, .008f));
+        Trigger(t, z + fat, y, guard);
+    }
+    static void Trigger(Transform t, float a, float y, float guard) {
+        float b = a + guard; Bar(t, Blued, 0, P(a - .004f, y - .012f, .004f, .008f), P(a + .004f, y - .036f, .004f, .008f), P(a + guard * .4f, y - .047f, .004f, .008f), P(b - .012f, y - .042f, .004f, .008f), P(b, y + .006f, .004f, .008f));
         Bar(t, Bright, 0, P(a + guard * .46f, y + .006f, .0045f, .0045f), P(a + guard * .36f, y - .014f, .004f, .0045f), P(a + guard * .44f, y - .031f, .0035f, .0045f));
     }
     static void Magazine(Transform t, Color c, float fat, float w, params Vector2[] path) { // follows the curve, with ribs and a floor plate
@@ -42,6 +46,10 @@ public static partial class Models {
             case Item.Shotgun: r.muzzle = V(0, .082f, .83f); r.port = V(.024f, .078f, .16f); r.back = .12f; r.magOut = V(0, -.17f, -.07f); if (!a) ShotgunBody(body); if (!b) Pump(slide); if (!c) Shell(mag, true); mag.localPosition = V(0, .03f, .12f); mag.gameObject.SetActive(false); break; // no magazine: shells go in one by one
             case Item.Rifle: r.muzzle = V(0, .07f, .71f); r.port = V(.024f, .078f, .1f); r.back = .055f; r.magOut = V(0, -.27f, .06f); if (!a) RifleBody(body); if (!b) { Cube(slide, V(.0235f, .076f, .1f), V(.006f, .02f, .062f), Bright); Bar(slide, Blued, 0, P(.075f, .084f, .007f, .004f), P(.095f, .084f, .007f, .004f)).transform.localPosition = V(-.027f, 0, 0); Lathe(slide, Bright, V2(0, .006f), V2(.022f, .009f)).transform.SetLocalPositionAndRotation(V(-.026f, .084f, .085f), Quaternion.Euler(0, -90, 0)); } if (!c) Magazine(mag, Gunmetal, .029f, .014f, new Vector2(.128f, .02f), new Vector2(.132f, -.05f), new Vector2(.146f, -.1f), new Vector2(.169f, -.148f), new Vector2(.2f, -.19f)); break;
             case Item.Sniper: r.muzzle = V(0, .075f, 1.14f); r.port = V(.02f, .09f, .1f); r.back = .11f; r.magOut = V(0, -.22f, 0); r.pivot = V(0, .075f, 0); if (!a) SniperBody(body); if (!b) Bolt(slide); if (!c) { Bar(mag, Gunmetal, .004f, P(.13f, .02f, .038f, .015f), P(.132f, -.05f, .038f, .015f)); Bar(mag, Polymer, .003f, P(.132f, -.05f, .042f, .018f), P(.1325f, -.062f, .042f, .018f)); } break;
+            case Item.Cannon: r.muzzle = V(0, .087f, .375f); r.port = V(-.06f, .05f, .02f); r.pivot = V(0, .07f, -.038f); mag.localPosition = V(0, .06f, 0); if (!a) CannonBody(body); if (!b) Hammer(slide); if (!c) { Cylinder(mag); Batch.Kit(kit + " mag", mag); c = true; } Bit(r, mag, kit + " rounds", Rounds); break; // the "magazine" is the cylinder, the "slide" the hammer
+            case Item.Ewezi: r.muzzle = V(0, .056f, .215f); r.port = V(.024f, .066f, .06f); r.back = .06f; r.magOut = V(0, -.3f, -.02f); if (!a) EweziBody(body); if (!b) { Cube(slide, V(.0225f, .066f, .06f), V(.005f, .019f, .056f), Bright); Lathe(slide, Bright, V2(.098f, .007f), V2(.112f, .007f), V2(.113f, .0125f), V2(.123f, .0125f)).transform.SetLocalPositionAndRotation(V(0, 0, .085f), Quaternion.Euler(-90, 0, 0)); } if (!c) Magazine(mag, Gunmetal, .019f, .0125f, new Vector2(.002f, .0f), new Vector2(0, -.12f), new Vector2(-.002f, -.175f), new Vector2(-.004f, -.235f)); break;
+            case Item.Ram: r.muzzle = V(0, .068f, .83f); r.port = V(.027f, .078f, .09f); r.back = .065f; r.magOut = V(0, -.27f, .04f); if (!a) RamBody(body); if (!b) { Cube(slide, V(.0252f, .078f, .09f), V(.006f, .024f, .072f), Bright); Lathe(slide, Bright, V2(0, .0075f), V2(.018f, .0075f), V2(.0185f, .011f), V2(.036f, .0115f)).transform.SetLocalPositionAndRotation(V(.024f, .078f, .118f), Quaternion.Euler(0, 90, 0)); } if (!c) Magazine(mag, Gunmetal, .035f, .0165f, new Vector2(.148f, .02f), new Vector2(.15f, -.05f), new Vector2(.154f, -.1f), new Vector2(.16f, -.15f)); break;
+            case Item.Shears: r.muzzle = V(0, .072f, .93f); r.port = V(.022f, .08f, .09f); r.back = .06f; r.magOut = V(0, -.22f, .04f); if (!a) ShearsBody(body); if (!b) { Cube(slide, V(.0212f, .078f, .09f), V(.005f, .018f, .06f), Bright); Lathe(slide, Bright, V2(0, .0055f), V2(.03f, .0055f), V2(.031f, .009f), V2(.04f, .009f)).transform.SetLocalPositionAndRotation(V(-.018f, .083f, .12f), Quaternion.Euler(0, -90, 0)); } if (!c) Magazine(mag, Gunmetal, .028f, .0135f, new Vector2(.136f, .02f), new Vector2(.138f, -.04f), new Vector2(.143f, -.088f)); for (int i = 0; i < 2; i++) Bit(r, g.transform, kit + " blade", Blade).SetLocalPositionAndRotation(V(0, .072f, .765f), Quaternion.Euler(0, 0, i * 180)); break;
         }
         if (!a) Batch.Kit(kit, body); if (!b) Batch.Kit(kit + " slide", slide); if (!c) Batch.Kit(kit + " mag", mag); r.Begin(); return g;
     }
@@ -96,6 +104,66 @@ public static partial class Models {
         Lathe(t, Bright, V2(-.082f, .0125f), V2(-.076f, .0155f), V2(-.02f, .0155f), V2(-.019f, .0135f), V2(.15f, .0135f)); Lathe(t, Bright, V2(0, .006f), V2(.052f, .0055f)).transform.SetLocalPositionAndRotation(V(.01f, 0, -.05f), Quaternion.LookRotation(V(.86f, -.42f, -.25f))); Ball(t, V(.061f, -.026f, -.064f), Vector3.one * .029f, Hole);
     }
 
+    // ---------- the four from the battle royale ----------
+    /// One more moving part, for guns that need more than a slide and a magazine.
+    static Transform Bit(GunRig r, Transform on, string kit, System.Action<Transform> make) { var b = Root("Bit", on).transform; if (!Batch.Have(kit, b)) { make(b); Batch.Kit(kit, b); } r.bits.Add(b); return b; }
+
+    static void CannonBody(Transform t) { // a seven-shot revolver for people with big hooves
+        Bar(t, Nickel, .005f, P(-.03f, .113f, .0105f, .014f), P(.13f, .113f, .0105f, .014f)); Bar(t, Nickel, .007f, P(-.034f, .052f, .03f, .017f), P(-.02f, .066f, .047f, .021f), P(.013f, .062f, .053f, .022f)); Bar(t, Nickel, .004f, P(.0f, .01f, .009f, .014f), P(.13f, .01f, .009f, .014f)); Bar(t, Nickel, .007f, P(.121f, .062f, .06f, .02f), P(.152f, .066f, .055f, .021f)); // the frame, with a window for the cylinder
+        Pipe(t, Nickel, .087f, V2(.145f, .0255f), V2(.348f, .0255f), V2(.349f, .029f), V2(.37f, .029f), V2(.375f, .024f)); Pipe(t, Hole, .087f, V2(.3745f, .0165f), V2(.3765f, .0165f)); Bar(t, Nickel, .006f, P(.148f, .049f, .02f, .014f), P(.325f, .049f, .02f, .014f), P(.345f, .056f, .012f, .012f)); Pipe(t, Bright, .046f, V2(.15f, .0075f), V2(.322f, .0075f), V2(.334f, .005f)); // barrel, and the weight under it
+        Bar(t, Blued, .002f, P(-.028f, .1245f, .004f, .008f), P(.365f, .1245f, .004f, .008f)); for (int i = 0; i < 5; i++) Cube(t, V(0, .116f, .178f + i * .036f), V(.0165f, .009f, .021f), Hole); Bar(t, Hole, 0, P(.325f, .13f, .004f, .004f), P(.35f, .138f, .012f, .004f), P(.362f, .138f, .012f, .004f)); Cube(t, V(0, .143f, .3485f), V(.0055f, .01f, .006f), Orange); Pair(t, .0075f, .133f, -.02f, V(.006f, .014f, .014f), Hole); // rib and sights
+        Bar(t, Walnut, .01f, P(-.024f, .032f, .025f, .019f), P(-.04f, -.018f, .023f, .0195f), P(-.06f, -.07f, .026f, .021f), P(-.079f, -.12f, .032f, .023f)); Bar(t, Brass, .008f, P(-.0785f, -.119f, .0325f, .0235f), P(-.083f, -.132f, .03f, .021f)); foreach (int s in new[] { -1, 1 }) { Lathe(t, Brass, V2(0, .0105f), V2(.004f, .008f)).transform.SetLocalPositionAndRotation(V(s * .0185f, .004f, -.03f), Quaternion.Euler(0, s * 90, 0)); for (int i = 0; i < 5; i++) Cube(t, V(s * .0208f, -.03f - i * .016f, -.046f - i * .0062f), V(.004f, .0055f, .034f), new Color(.27f, .14f, .07f), V(20, 0, 0)); }
+        Trigger(t, .008f, .008f, .078f); Cube(t, V(-.0225f, .078f, .0f), V(.005f, .014f, .02f), Bright); // thumb latch
+    }
+    static void Hammer(Transform t) { Bar(t, Blued, .002f, P(0, -.012f, .011f, .0065f), P(-.008f, .018f, .009f, .0065f), P(-.012f, .036f, .0065f, .0065f), P(-.034f, .045f, .0045f, .008f)); for (int i = 0; i < 3; i++) Cube(t, V(0, .0475f - i * .0015f, -.031f + i * .006f), V(.017f, .003f, .003f), Hole); }
+    static void Cylinder(Transform t) {
+        LatheN(t, Bright, 0, 14, V2(.02f, .039f), V2(.024f, .042f), V2(.108f, .042f), V2(.116f, .036f)); Lathe(t, Blued, V2(.012f, .009f), V2(.12f, .009f));
+        for (int i = 0; i < 7; i++) { var q = Quaternion.Euler(0, 0, i * 360 / 7f); Lathe(t, Hole, V2(.1125f, .0095f), V2(.1165f, .0095f)).transform.localPosition = q * V(0, .027f, 0); Lathe(t, Nickel, V2(.05f, .004f), V2(.055f, .0095f), V2(.112f, .0095f)).transform.localPosition = q * Quaternion.Euler(0, 0, 180 / 7f) * V(0, .0375f, 0); }
+    }
+    static void Rounds(Transform t) { for (int i = 0; i < 7; i++) { var o = Quaternion.Euler(0, 0, i * 360 / 7f) * V(0, .027f, 0); Lathe(t, Brass, V2(.0155f, .0115f), V2(.0185f, .0115f), V2(.0186f, .009f), V2(.075f, .009f)).transform.localPosition = o; Lathe(t, Pale, V2(.075f, .0088f), V2(.09f, .006f), V2(.095f, .002f)).transform.localPosition = o; Lathe(t, Hole, V2(.0148f, .004f), V2(.0156f, .004f)).transform.localPosition = o; } }
+
+    static void EweziBody(Transform t) { // a shoebox that spits
+        Bar(t, Gunmetal, .006f, P(-.115f, .056f, .031f, .021f), P(.15f, .056f, .031f, .021f)); Bar(t, Blued, .005f, P(-.117f, .088f, .008f, .0165f), P(.145f, .088f, .008f, .0165f)); Bar(t, Hole, 0, P(-.01f, .0945f, .0025f, .005f), P(.1f, .0945f, .0025f, .005f)); Bar(t, Polymer, .006f, P(-.112f, .056f, .034f, .0225f), P(-.124f, .056f, .034f, .0225f));
+        for (int i = 0; i < 3; i++) Pair(t, .0215f, .047f, -.088f + i * .032f, V(.004f, .04f, .012f), Blued); Pair(t, .0215f, .044f, .118f, V(.004f, .034f, .034f), Blued); // pressed ribs, so the tin stays straight
+        Bar(t, Polymer, .007f, P(.002f, .03f, .034f, .02f), P(-.002f, -.09f, .031f, .02f), P(-.003f, -.128f, .034f, .0215f)); for (int i = 0; i < 6; i++) Pair(t, .0205f, -.008f - i * .017f, 0, V(.004f, .0065f, .044f), Gunmetal); Cube(t, V(0, -.03f, -.035f), V(.016f, .075f, .008f), Bright, V(-3, 0, 0)); Trigger(t, .032f, .024f, .07f);
+        Bar(t, Polymer, .008f, P(.09f, .02f, .017f, .021f), P(.15f, .02f, .017f, .021f)); Pipe(t, Blued, .056f, V2(.148f, .0215f), V2(.168f, .0215f), V2(.169f, .0125f), V2(.212f, .0125f), V2(.215f, .0105f)); for (int i = 0; i < 4; i++) Cube(t, Quaternion.Euler(0, 0, 45 + i * 90) * V(0, .0205f, 0) + V(0, .056f, .158f), V(.008f, .008f, .021f), Gunmetal, V(0, 0, 45 + i * 90)); Pipe(t, Hole, .056f, V2(.2145f, .0075f), V2(.2165f, .0075f));
+        Pair(t, .011f, .106f, .128f, V(.004f, .024f, .016f), Blued); Cube(t, V(0, .104f, .128f), V(.004f, .018f, .004f), White); Pair(t, .011f, .106f, -.098f, V(.004f, .024f, .018f), Blued); Cube(t, V(0, .099f, -.098f), V(.022f, .01f, .012f), Blued); // ears over both sights
+        Tube(t, V(-.018f, .032f, -.129f), .026f, .006f, Bright, false).transform.localEulerAngles = V(0, 0, 90); var tag = Root("Tag", t).transform; tag.SetLocalPositionAndRotation(V(-.024f, .0f, -.132f), Quaternion.Euler(0, 82, 8)); Plate(tag, TagYellow, .005f, .15f, new Vector2(-.009f, .03f), new Vector2(.009f, .03f), new Vector2(.021f, .008f), new Vector2(.021f, -.034f), new Vector2(-.021f, -.034f), new Vector2(-.021f, .008f)); foreach (int s in new[] { -1, 1 }) for (int i = 0; i < 2; i++) Cube(tag, V(0, -.008f - i * .013f, s * .003f), V(.026f, .005f, .002f), Hole); // somebody's ear tag
+    }
+
+    static void RamBody(Transform t) { // half rifle, half battering ram: a log with iron bands
+        Bar(t, Gunmetal, .008f, P(-.105f, .07f, .034f, .024f), P(.2f, .07f, .034f, .024f)); Bar(t, Blued, .006f, P(-.09f, .028f, .018f, .02f), P(.1f, .028f, .018f, .02f)); Bar(t, Blued, .005f, P(.1f, .014f, .036f, .0225f), P(.196f, .014f, .036f, .0225f)); Bar(t, Blued, .004f, P(-.1f, .105f, .006f, .013f), P(.19f, .105f, .006f, .013f)); for (int i = 0; i < 4; i++) Pair(t, .0245f, .07f, -.078f + i * .017f, V(.003f, .038f, .006f), Hole, V(-12, 0, 0));
+        Pipe(t, Walnut, .068f, V2(.198f, .033f), V2(.208f, .039f), V2(.5f, .039f), V2(.51f, .033f)); for (int i = 0; i < 3; i++) { float z = .226f + i * .128f; Pipe(t, Blued, .068f, V2(z - .013f, .0425f), V2(z + .013f, .0425f)); foreach (int s in new[] { -1, 1 }) foreach (int k in new[] { -1, 1 }) Ball(t, V(s * .0395f, .068f + k * .013f, z), Vector3.one * .0105f, Brass); } for (int i = 0; i < 2; i++) Pair(t, .037f, .068f, .29f + i * .128f, V(.004f, .005f, .07f), Pale); // grain
+        Pipe(t, Blued, .068f, V2(.5f, .0165f), V2(.745f, .0145f)); Pipe(t, Gunmetal, .068f, V2(.735f, .017f), V2(.742f, .0225f), V2(.822f, .0225f), V2(.828f, .018f)); foreach (float z in new[] { .76f, .781f, .802f }) Cube(t, V(0, .068f, z), V(.0465f, .015f, .009f), Hole); Pipe(t, Hole, .068f, V2(.8275f, .0115f), V2(.8295f, .0115f));
+        var h = Root("Ram", t).transform; h.localPosition = V(0, .07f, .565f); h.localScale = Vector3.one * 1.3f; RamHead(h);
+        Bar(t, Blued, 0, P(.7f, .09f, .012f, .008f), P(.7f, .128f, .006f, .004f)); Pair(t, .0115f, .116f, .7f, V(.004f, .032f, .014f), Blued); Bar(t, Blued, 0, P(-.07f, .112f, .014f, .012f), P(-.07f, .124f, .012f, .012f)); Pair(t, .0085f, .131f, -.07f, V(.007f, .015f, .013f), Blued);
+        Bar(t, Walnut, .012f, P(-.1f, .064f, .032f, .021f), P(-.155f, .048f, .029f, .021f), P(-.225f, .03f, .047f, .023f), P(-.355f, .012f, .068f, .024f)); Bar(t, Brass, .01f, P(-.353f, .012f, .069f, .0245f), P(-.37f, .011f, .067f, .023f)); Pair(t, .0235f, .022f, -.29f, V(.004f, .022f, .06f), Brass, V(5, 0, 0));
+        Bar(t, Walnut, .009f, P(-.03f, .02f, .029f, .02f), P(-.058f, -.05f, .026f, .02f), P(-.08f, -.115f, .03f, .021f)); for (int i = 0; i < 5; i++) Pair(t, .0205f, -.03f - i * .016f, -.05f - i * .006f, V(.004f, .0065f, .035f), new Color(.27f, .14f, .07f), V(17, 0, 0)); Trigger(t, .0f, .014f, .072f);
+    }
+    /// The little ram the gun is named after, carved out of a chair leg. Faces +Z, the barrel comes out of its mouth.
+    static void RamHead(Transform t) {
+        Bar(t, Pale, .012f, P(-.045f, .0f, .034f, .028f), P(-.005f, .006f, .038f, .031f), P(.035f, -.004f, .029f, .025f), P(.066f, -.01f, .021f, .02f), P(.074f, -.011f, .017f, .016f)); Ball(t, V(0, .04f, -.012f), V(.05f, .03f, .052f), White); Pair(t, .0085f, .005f, .0725f, V(.006f, .006f, .006f), Hole);
+        foreach (int s in new[] { -1, 1 }) {
+            Ball(t, V(s * .0235f, .02f, .028f), Vector3.one * .023f, White); Ball(t, V(s * .029f, .02f, .0365f), Vector3.one * .012f, Black); Cube(t, V(s * .023f, .0335f, .031f), V(.022f, .005f, .02f), Walnut, V(12, 0, s * -20)); // cross about something
+            var a = new Vector4[11]; for (int i = 0; i < a.Length; i++) { float k = i / 10f, q = (75 + k * 390) * Mathf.Deg2Rad, r = Mathf.Lerp(.05f, .021f, k); a[i] = P(-.022f + Mathf.Cos(q) * r, .004f + Mathf.Sin(q) * r, Mathf.Lerp(.0135f, .0035f, k), Mathf.Lerp(.0125f, .005f, k)); } var h = Bar(t, Horn, .004f, a).transform; h.SetLocalPositionAndRotation(V(s * .036f, 0, 0), Quaternion.Euler(0, s * -9, s * -7));
+            for (int i = 1; i < 6; i++) { var c = a[i]; Cube(h, V(0, c.y, c.x), V(c.w * 2.12f, c.z * 2.12f, .004f), Pale, V(Mathf.Atan2(c.y - .004f, c.x + .022f) * -Mathf.Rad2Deg - 90, 0, 0)); }
+        }
+    }
+
+    static void ShearsBody(Transform t) { // a marksman's rifle on one end, sheep shears on the other. Nobody asked for either
+        Bar(t, Gunmetal, .008f, P(-.085f, .07f, .028f, .02f), P(.205f, .07f, .028f, .02f)); Bar(t, Blued, .006f, P(-.07f, .032f, .016f, .017f), P(.09f, .032f, .016f, .017f)); Bar(t, Blued, .005f, P(.093f, .02f, .029f, .0185f), P(.178f, .02f, .029f, .0185f)); Handle(t, -.02f, .02f, .13f, .026f, .066f);
+        Bar(t, BarnRed, .012f, P(.205f, .066f, .029f, .024f), P(.26f, .066f, .028f, .023f), P(.45f, .068f, .022f, .02f)); for (int i = 0; i < 4; i++) Pair(t, .0215f - i * .0006f, .07f, .245f + i * .05f, V(.006f, .013f, .034f), Hole); Bar(t, Bright, .003f, P(.448f, .069f, .023f, .021f), P(.462f, .069f, .022f, .02f));
+        Pipe(t, Blued, .072f, V2(.455f, .0135f), V2(.74f, .0115f), V2(.925f, .0105f)); foreach (float z in new[] { .52f, .57f, .62f, .67f }) Pipe(t, Gunmetal, .072f, V2(z, .0145f), V2(z + .012f, .0145f)); Pipe(t, Hole, .072f, V2(.9245f, .0065f), V2(.9265f, .0065f)); Pipe(t, Gunmetal, .072f, V2(.735f, .018f), V2(.742f, .021f), V2(.787f, .021f), V2(.794f, .016f)); // barrel, and the collar the blades turn in
+        Pair(t, .0165f, .072f, .765f, V(.018f, .017f, .017f), Brass, V(45, 0, 0));
+        Bar(t, Bright, .003f, P(-.07f, .082f, .0085f, .01f), P(-.18f, .092f, .008f, .01f), P(-.27f, .086f, .008f, .01f), P(-.335f, .058f, .008f, .01f), P(-.352f, .008f, .008f, .01f), P(-.325f, -.038f, .008f, .01f), P(-.27f, -.05f, .008f, .01f), P(-.2f, -.018f, .008f, .01f), P(-.13f, .028f, .008f, .01f), P(-.07f, .042f, .0085f, .01f)); // the stock is the spring end of a pair of shears
+        Bar(t, BarnRed, .008f, P(-.14f, .101f, .013f, .017f), P(-.25f, .1f, .013f, .017f)); Bar(t, Polymer, .007f, P(-.352f, .068f, .012f, .018f), P(-.3685f, .01f, .012f, .019f), P(-.345f, -.045f, .012f, .018f));
+        Bar(t, Blued, 0, P(-.075f, .101f, .004f, .01f), P(.2f, .101f, .004f, .01f)); for (int i = 0; i < 9; i++) Cube(t, V(0, .1075f, -.062f + i * .0295f), V(.022f, .007f, .015f), Blued);
+        const float S = .157f; Pipe(t, Polymer, S, V2(-.075f, .021f), V2(-.071f, .0245f), V2(-.03f, .0235f), V2(-.008f, .0165f), V2(.115f, .0165f), V2(.14f, .0275f), V2(.235f, .0295f), V2(.239f, .0265f)); Lathe(t, Glass, .45f, V2(-.0735f, .0185f), V2(-.0765f, .0185f)).transform.localPosition = V(0, S, 0); Lathe(t, Glass, .45f, V2(.238f, .0245f), V2(.2405f, .0245f)).transform.localPosition = V(0, S, 0); // a shorter, fatter scope than the sniper's
+        Pipe(t, BarnRed, S, V2(.205f, .0305f), V2(.219f, .0305f)); foreach (float z in new[] { .006f, .1f }) { Pipe(t, Blued, S, V2(z - .01f, .0205f), V2(z + .01f, .0205f)); Bar(t, Blued, 0, P(z, .108f, .011f, .012f), P(z, .143f, .011f, .01f)); } Tube(t, V(0, S + .022f, .053f), .022f, .02f, Gunmetal, false); Tube(t, V(.022f, S, .053f), .02f, .018f, Gunmetal).transform.localEulerAngles = V(0, 0, 90);
+    }
+    /// The upper blade, ground sharp. The lower one is the same thing upside down.
+    static void Blade(Transform t) { Bar(t, Bright, .003f, P(-.008f, .02f, .011f, .0055f), P(.03f, .031f, .012f, .0055f), P(.12f, .046f, .0145f, .0045f), P(.21f, .04f, .008f, .003f), P(.25f, .031f, .001f, .002f)); Bar(t, White, 0, P(.04f, .0215f, .002f, .0035f), P(.12f, .0315f, .002f, .003f), P(.235f, .032f, .0012f, .0018f)); }
+
     /// The flash at the muzzle: a pointy star, brightest in the middle. Points along +Z.
     public static GameObject MuzzleFlash(Transform parent) {
         var g = Root("Flash", parent); if (Batch.Have("Flash", g.transform)) return g; var t = g.transform; Color hot = new Color(1f, .97f, .75f), warm = new Color(1f, .74f, .2f);
@@ -111,14 +179,15 @@ public static partial class Models {
 
 /// Moves the parts of a gun. Whoever holds it calls Fire for each shot and Tick every frame.
 public class GunRig : MonoBehaviour {
+    public readonly System.Collections.Generic.List<Transform> bits = new System.Collections.Generic.List<Transform>(); // the hand cannon's rounds, the shears' two blades
     public Item item; public Transform slide, mag; public Vector3 muzzle, port, magOut, pivot; public float back;
-    Vector3 mag0; float shotAt = -9, doneAt = -9; bool shell, reloading, wasEmpty, still; GameObject flash; int shotFrame = -1;
+    Vector3 mag0; float shotAt = -9, doneAt = -9; bool shell, dumped, reloading, wasEmpty, still; GameObject flash; int shotFrame = -1;
     public Vector3 Muzzle => transform.TransformPoint(muzzle);
-    public void Begin() { mag0 = mag.localPosition; slide.localPosition = pivot; foreach (var t in new[] { slide, mag }) foreach (var r in t.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; } // small parts, the frame's shadow is enough
+    public void Begin() { mag0 = mag.localPosition; slide.localPosition = pivot; foreach (var t in new[] { slide, mag }) foreach (var r in t.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; foreach (var t in bits) foreach (var r in t.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; } // small parts, the frame's shadow is enough
 
     public void Fire(float big = 1) { // pellets of one shot arrive together
         if (shotFrame == Time.frameCount) return; shotFrame = Time.frameCount; shotAt = Time.time; shell = true; still = false; if (!flash) { flash = Models.MuzzleFlash(transform); foreach (var t in flash.GetComponentsInChildren<Transform>()) t.gameObject.layer = gameObject.layer; foreach (var r in flash.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
-        flash.transform.localPosition = muzzle; flash.transform.localEulerAngles = new Vector3(0, 0, Random.value * 360); flash.transform.localScale = Vector3.one * (item == Item.Shotgun || item == Item.Sniper ? 1.7f : item == Item.Rifle ? 1.15f : .85f) * big * Random.Range(.85f, 1.15f); flash.SetActive(true);
+        flash.transform.localPosition = muzzle; flash.transform.localEulerAngles = new Vector3(0, 0, Random.value * 360); flash.transform.localScale = Vector3.one * (item == Item.Shotgun || item == Item.Sniper ? 1.7f : item == Item.Cannon || item == Item.Ram || item == Item.Shears ? 1.4f : item == Item.Rifle ? 1.15f : item == Item.Ewezi ? .75f : .85f) * big * Random.Range(.85f, 1.15f); flash.SetActive(true);
     }
     /// 0 to 1 between a and b, stays there till c, back to 0 at d.
     static float Pulse(float t, float a, float b, float c, float d) => t <= a || t >= d ? 0 : t < b ? (t - a) / (b - a) : t <= c ? 1 : 1 - Mathf.SmoothStep(0, 1, (t - c) / (d - c));
@@ -127,27 +196,44 @@ public class GunRig : MonoBehaviour {
     public void Tick(float reload, bool empty, Vector3 vel, bool cases = true) {
         float now = Time.time, t = now - shotAt; bool rest = reload < 0 && !reloading && !empty && t > 1.2f && now - doneAt > .2f; if (rest && still) return; still = rest; if (flash && flash.activeSelf && t > .045f) flash.SetActive(false);
         // the times match the sounds in AudioSynth.cs: pump back at .37 and forward at .49, bolt open at .62 and closed at .78
-        float k = 0, turn = 0, out_ = 0;
+        float k = 0, turn = 0, out_ = 0, R = reload >= 0 ? G.Gun(item).reload : 0;
         switch (item) {
             case Item.Pistol: k = Pulse(t, 0, .025f, .04f, .11f); break;
             case Item.Smg: k = Pulse(t, 0, .014f, .02f, .055f); break;
             case Item.Rifle: k = Pulse(t, 0, .018f, .028f, .08f); break;
             case Item.Shotgun: k = Pulse(t, .27f, .37f, .4f, .49f); out_ = .36f; break;
             case Item.Sniper: k = Pulse(t, .55f, .62f, .67f, .78f); turn = Pulse(t, .48f, .55f, .78f, .85f); out_ = .61f; break;
+            case Item.Cannon: k = Pulse(t, 0, .012f, .12f, .28f); turn = t < .28f ? Mathf.SmoothStep(0, 1, (t - .12f) / .16f) : 0; shell = false; break; // the hammer drops, and brings the next round round on its way back up. Its brass stays in till you reload
+            case Item.Ewezi: k = Pulse(t, 0, .012f, .016f, .044f); break;
+            case Item.Ram: k = Pulse(t, 0, .024f, .036f, .11f); break;
+            case Item.Shears: k = Pulse(t, 0, .02f, .034f, .1f); break;
         }
-        if (shell && t >= out_) { shell = false; if (cases) Casings.Throw(item == Item.Shotgun ? 2 : item == Item.Pistol || item == Item.Smg ? 0 : 1, transform.TransformPoint(port), transform.rotation, vel); }
+        if (shell && t >= out_) { shell = false; if (cases) Casings.Throw(item == Item.Shotgun ? 2 : item == Item.Pistol || item == Item.Smg || item == Item.Ewezi ? 0 : 1, transform.TransformPoint(port), transform.rotation, vel); }
 
         // reload: the old magazine leaves at once, the new one clicks in exactly at the end, and the slide runs home with the clack just after
+        if (item == Item.Cannon) { Revolver(reload, R, k, turn, vel, cases); return; } bool locks = item == Item.Pistol || item == Item.Ram || item == Item.Shears; // stays open when it's empty
         if (reload >= 0) {
-            if (!reloading) { reloading = true; wasEmpty = empty; } float s = reload * G.Gun(item).reload, open = Mathf.Clamp01((s - .05f) / .13f);
+            if (!reloading) { reloading = true; wasEmpty = empty; } float s = reload * R, open = Mathf.Clamp01((s - .05f) / .13f);
             if (item == Item.Shotgun) { const int N = 5; float u = Mathf.InverseLerp(.1f, .97f, reload) * N, f = u % 1; bool on = u > 0 && u < N; if (mag.gameObject.activeSelf != on) mag.gameObject.SetActive(on); mag.localPosition = mag0 + Vector3.Lerp(magOut, new Vector3(0, .012f, .05f), Mathf.SmoothStep(0, 1, f / .75f)); mag.localEulerAngles = new Vector3(Mathf.Lerp(-50, 0, f / .6f), 0, 0); k = Mathf.Max(k, open); }
-            else { float gone = Mathf.Clamp01(s / .24f), come = Mathf.InverseLerp(.6f, 1, reload); bool on = gone < 1 || come > 0; if (mag.gameObject.activeSelf != on) mag.gameObject.SetActive(on); float away = come > 0 ? Mathf.Pow(1 - come, 1.6f) : gone * gone; mag.localPosition = mag0 + magOut * away; mag.localEulerAngles = new Vector3(come > 0 ? away * 14 : gone * -10, 0, 0); if (item == Item.Sniper || item == Item.Pistol && wasEmpty) k = Mathf.Max(k, open); if (item == Item.Sniper) turn = Mathf.Max(turn, Mathf.Clamp01(s / .06f)); }
+            else { float gone = Mathf.Clamp01(s / .24f), come = Mathf.InverseLerp(.6f, 1, reload); bool on = gone < 1 || come > 0; if (mag.gameObject.activeSelf != on) mag.gameObject.SetActive(on); float away = come > 0 ? Mathf.Pow(1 - come, 1.6f) : gone * gone; mag.localPosition = mag0 + magOut * away; mag.localEulerAngles = new Vector3(come > 0 ? away * 14 : gone * -10, 0, 0); if (item == Item.Sniper || locks && wasEmpty) k = Mathf.Max(k, open); if (item == Item.Sniper) turn = Mathf.Max(turn, Mathf.Clamp01(s / .06f)); }
         } else {
             if (reloading) { reloading = false; doneAt = now; mag.localPosition = mag0; mag.localEulerAngles = Vector3.zero; bool on = item != Item.Shotgun; if (mag.gameObject.activeSelf != on) mag.gameObject.SetActive(on); }
-            float d = now - doneAt; if (d < .12f) { bool open = item == Item.Shotgun || item == Item.Sniper || item == Item.Pistol && wasEmpty; k = Mathf.Max(k, open ? 1 - Mathf.Clamp01(d / .085f) : Pulse(d, 0, .04f, .05f, .085f)); if (item == Item.Sniper) turn = Mathf.Max(turn, 1 - Mathf.Clamp01((d - .06f) / .06f)); }
-            else if (empty && item == Item.Pistol && t > .02f) k = 1; // out: the slide stays back
+            float d = now - doneAt; if (d < .12f) { bool open = item == Item.Shotgun || item == Item.Sniper || locks && wasEmpty; k = Mathf.Max(k, open ? 1 - Mathf.Clamp01(d / .085f) : Pulse(d, 0, .04f, .05f, .085f)); if (item == Item.Sniper) turn = Mathf.Max(turn, 1 - Mathf.Clamp01((d - .06f) / .06f)); }
+            else if (empty && locks && t > .02f) k = 1; // out: the slide stays back
         }
         slide.localPosition = pivot + new Vector3(0, 0, -back * k); if (item == Item.Sniper) slide.localEulerAngles = new Vector3(0, 0, 62 * turn);
+        if (item == Item.Shears) { float snip = Pulse(t, .01f, .05f, .07f, .24f); for (int i = 0; i < 2; i++) bits[i].localRotation = Quaternion.Euler(0, 0, i * 180) * Quaternion.Euler(11 * snip, 0, 0); } // snip
+    }
+    /// The hand cannon: cylinder out to the side, brass on the floor, seven new ones in at once, and back with a spin.
+    void Revolver(float reload, float R, float k, float turn, Vector3 vel, bool cases) {
+        float open = 0, spin = turn * 360 / 7; bool full = true;
+        if (reload >= 0) {
+            if (!reloading) { reloading = true; dumped = false; } float s = reload * R; open = Mathf.SmoothStep(0, 1, s / .18f) * (1 - Mathf.SmoothStep(0, 1, (s - R + .16f) / .14f)); k = 0;
+            if (!dumped && s > .3f) { dumped = true; if (cases) for (int i = 0; i < 7; i++) Casings.Throw(1, mag.TransformPoint(Quaternion.Euler(0, 0, i * 51) * new Vector3(0, .027f, .01f)), transform.rotation * Quaternion.Euler(0, 180, 0), vel); }
+            float come = Mathf.InverseLerp(.42f, .78f, reload); full = s < .3f || come > 0; bits[0].localPosition = new Vector3(0, .05f * (1 - come) * (dumped ? 1 : 0), dumped ? -.2f * Mathf.Pow(1 - come, 1.5f) : -.012f * Mathf.InverseLerp(.18f, .3f, s)); spin = 720 * Mathf.SmoothStep(0, 1, (s - R * .8f) / (R * .2f));
+        } else if (reloading) { reloading = false; doneAt = Time.time; bits[0].localPosition = Vector3.zero; }
+        if (bits[0].gameObject.activeSelf != full) bits[0].gameObject.SetActive(full);
+        mag.localPosition = mag0 + new Vector3(-.068f, -.03f, 0) * open; mag.localEulerAngles = new Vector3(0, 0, spin); slide.localEulerAngles = new Vector3(38 * k, 0, 0);
     }
 }
 

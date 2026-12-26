@@ -39,8 +39,8 @@ public static class Fx {
         if (!repeat) Sfx.Play(i.ToString().ToLowerInvariant(), from);
         if (G.Gun(i) == null) return;
         var o = new GameObject("Tracer"); var l = o.AddComponent<LineRenderer>(); var f = o.AddComponent<FxBlob>();
-        f.line = true; f.life = f.fade = i == Item.Sniper ? .18f : .06f; f.col = new Color(1, .95f, .6f, .9f); f.mat = G.FadeMat(f.col);
-        l.sharedMaterial = f.mat; l.useWorldSpace = true; l.positionCount = 2; l.SetPosition(0, from); l.SetPosition(1, to); l.startWidth = .02f; l.endWidth = i == Item.Sniper ? .09f : .05f;
+        f.line = true; f.life = f.fade = i == Item.Sniper || i == Item.Shears ? .18f : .06f; f.col = new Color(1, .95f, .6f, .9f); f.mat = G.FadeMat(f.col);
+        l.sharedMaterial = f.mat; l.useWorldSpace = true; l.positionCount = 2; l.SetPosition(0, from); l.SetPosition(1, to); l.startWidth = .02f; l.endWidth = i == Item.Sniper || i == Item.Shears ? .09f : .05f;
         l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         Puff(to, Smoke, 2);
     }
