@@ -33,18 +33,31 @@ public static partial class Models { // the guns are in Guns.cs
     static Vector2 V2(float z, float r) => new Vector2(z, r);
     /// Flat-shaded 8-sided solid of revolution along +Z. Each point is (z, radius); both ends are capped.
     static GameObject Lathe(Transform p, Color c, params Vector2[] prof) => Lathe(p, c, 0, prof);
-    static GameObject Lathe(Transform p, Color c, float emit, params Vector2[] prof) {
-        const int N = 8; var v = new System.Collections.Generic.List<Vector3>(); 
+    static GameObject Lathe(Transform p, Color c, float emit, params Vector2[] prof) => LatheN(p, c, emit, 8, prof);
+    static GameObject LatheN(Transform p, Color c, float emit, int N, params Vector2[] prof) {
+        var v = new System.Collections.Generic.List<Vector3>(); 
         Vector3 At(Vector2 q, int k) { float a = k * Mathf.PI * 2 / N; return new Vector3(Mathf.Cos(a) * q.y, Mathf.Sin(a) * q.y, q.x); }
         Vector2 first = prof[0], last = prof[prof.Length - 1];
         for (int k = 0; k < N; k++) {
             for (int i = 0; i + 1 < prof.Length; i++) { Vector3 a = At(prof[i], k), b = At(prof[i], k + 1), d = At(prof[i + 1], k), e = At(prof[i + 1], k + 1); v.AddRange(new[] { a, b, e, a, e, d }); }
             v.AddRange(new[] { new Vector3(0, 0, first.x), At(first, k + 1), At(first, k), new Vector3(0, 0, last.x), At(last, k), At(last, k + 1) });
         }
+        return Facets(p, "Lathe", c, emit, v);
+    }
+    /// Loose triangles, flat-shaded. both: seen from either side.
+    static GameObject Facets(Transform p, string name, Color c, float emit, List<Vector3> v, bool both = false) {
+        if (both) for (int i = 0, n = v.Count; i < n; i += 3) { v.Add(v[i]); v.Add(v[i + 2]); v.Add(v[i + 1]); }
         var tri = new int[v.Count]; for (int i = 0; i < tri.Length; i++) tri[i] = i;
         var m = new Mesh { name = "wear" }; m.SetVertices(v); m.triangles = tri; m.RecalculateNormals(); m.RecalculateBounds(); // called wear so whoever welds it clears it up
-        var o = Root("Lathe", p); o.AddComponent<MeshFilter>().sharedMesh = m; o.AddComponent<MeshRenderer>().sharedMaterial = G.Mat(c, emit); return o;
+        var o = Root(name, p); o.AddComponent<MeshFilter>().sharedMesh = m; o.AddComponent<MeshRenderer>().sharedMaterial = G.Mat(c, emit); return o;
     }
+    /// A flat shape cut out of a board. The outline lies in the XY plane, clockwise seen from behind (-Z), and must be visible all round from its middle.
+    static GameObject Plate(Transform p, Color c, float thick, float emit, params Vector2[] o) {
+        var v = new List<Vector3>(); int n = o.Length; var mid = Vector2.zero; foreach (var q in o) mid += q / n; float h = thick / 2; Vector3 At(Vector2 q, float z) => new Vector3(q.x, q.y, z);
+        for (int i = 0; i < n; i++) { Vector2 a = o[i], b = o[(i + 1) % n]; v.AddRange(new[] { At(mid, -h), At(a, -h), At(b, -h), At(mid, h), At(b, h), At(a, h), At(a, h), At(b, h), At(b, -h), At(a, h), At(b, -h), At(a, -h) }); }
+        return Facets(p, "Plate", c, emit, v);
+    }
+    static Vector2[] StarShape(float r, float inner, int points = 5) { var o = new Vector2[points * 2]; for (int i = 0; i < o.Length; i++) { float a = i * Mathf.PI / points, q = i % 2 == 0 ? r : r * inner; o[i] = new Vector2(Mathf.Sin(a) * q, Mathf.Cos(a) * q); } return o; }
     // The throwing pearl: a little sphere of cubes in four shades, dark shell with bright glints
     static readonly Color[] PearlCol = { new Color(.02f, .15f, .2f), new Color(.04f, .32f, .4f), new Color(.1f, .55f, .62f), new Color(.6f, .98f, .95f) }; static Mesh[] pearl;
     static Mesh PearlMesh(int shade) {
@@ -81,7 +94,7 @@ public static partial class Models { // the guns are in Guns.cs
     }
 
     public static GameObject Weapon(Item item, Transform parent, int tier = 1) {
-        if (item >= Item.Bandage) return RoyaleModels.Thing(item, parent); var g = Root("W_" + item, parent); if (G.Gun(item) != null) return Gun(item, g, "W_" + item); var t = g.transform; string kit = "W_" + item + (item == Item.Bat || item == Item.Wool ? tier : 1); if (Batch.Have(kit, t)) return g;
+        if (item >= Item.Bandage) return RoyaleModels.InHand(item, parent); var g = Root("W_" + item, parent); if (G.Gun(item) != null) return Gun(item, g, "W_" + item); var t = g.transform; string kit = "W_" + item + (item == Item.Bat || item == Item.Wool ? tier : 1); if (Batch.Have(kit, t)) return g;
         switch (item) {
             case Item.Bat: { // baseball bats, cocked up so you can see them. Tier 1 wood, 2 nails, 3 metal, 4 gold
                 var b = Root("Bat", t).transform; b.localEulerAngles = V(-52, -14, 0);
@@ -278,7 +291,7 @@ public class Beacon : MonoBehaviour { // all of them turn together, slowly
 
 public partial class Avatar3D : MonoBehaviour {
     public int id;
-    int team = -1, heldTier; string shown, skin; Item held; bool hasHeld;
+    int team = -1, heldTier, hat; string shown, skin; Item held; bool hasHeld;
     Vector3 target, last, jig, jigV; float tyaw, tpitch, yaw, pitch, speed, phase;
     Transform vis, wob, head, hand, legL, legR, armL, armR, label; Transform[] pupils; Vector3[] rest; Emoter emoter; Doll doll; CapsuleCollider cap; float duck; Bounds headBox, bodyBox; bool measured; // duck: 0 standing, 1 crouched
     GameObject weapon, bubble; GunRig rig; Material bubbleMat; LineRenderer rope; float nextSee; bool seen;
@@ -300,25 +313,25 @@ public partial class Avatar3D : MonoBehaviour {
     public void SetHeld(Item i) {
         int tier = G.players.TryGetValue(id, out var p) ? G.LookTier(p, i) : 1;
         if (hasHeld && held == i && heldTier == tier && weapon) return;
-        held = i; heldTier = tier; hasHeld = true; if (weapon) Destroy(weapon); if (hand) { weapon = Models.Weapon(i, hand, tier); rig = weapon.GetComponent<GunRig>(); if (rig) weapon.transform.localScale *= 1.3f; } // a bit big, like everything else about them, so you can tell from a distance what they've got
+        held = i; heldTier = tier; hasHeld = true; if (weapon) Destroy(weapon); if (hand) { weapon = Models.Weapon(i, hand, tier); rig = weapon.GetComponent<GunRig>(); if (rig) weapon.transform.localScale *= 1.3f; else if (i >= Item.Bandage) weapon.transform.localPosition = new Vector3(0, -RoyaleModels.Tall(i) / 2, 0); } // a bit big, like everything else about them, so you can tell from a distance what they've got
     }
     /// They fired: flash, slide, pump, empty case. Returns where the shot should seem to come from.
     public Vector3 Shot(Item i, Vector3 from) { if (!rig || rig.item != i || !vis || !vis.gameObject.activeSelf || !hand.gameObject.activeSelf) return from; rig.Fire(1.5f); return rig.Muzzle; }
     /// Their own body falls over where it stood.
     public void Fall(Vector3 vel) => Ragdoll.Drop(doll, vel);
     public void Refresh(PlayerInfo p) {
-        if (p.team != team || p.name != shown || p.skin != skin || !vis) Build(p);
-        SetHeld(p.held); if (vis.gameObject.activeSelf != p.alive) { vis.gameObject.SetActive(p.alive); if (p.alive) { transform.position = last = target = p.pos; p.net.Clear(); Crouch(duck = 0, 0, 0); } }
+        if (p.team != team || p.name != shown || p.skin != skin || p.hat != hat && p.alive || !vis) Build(p); // the dead keep their hats on
+        SetHeld(p.held); if (vis.gameObject.activeSelf != p.alive) { vis.gameObject.SetActive(p.alive); if (p.alive) { Upright(); transform.position = last = target = p.pos; p.net.Clear(); Crouch(duck = 0, 0, 0); } }
     }
 
     static Transform Pivot(Transform p, string n, Vector3 pos) { var o = Models.Root(n, p); o.transform.localPosition = pos; return o.transform; }
     void Build(PlayerInfo p) {
         if (vis) { vis.gameObject.SetActive(false); Destroy(vis.gameObject); } if (bubbleMat) Destroy(bubbleMat);
-        team = p.team; shown = p.name; skin = p.skin; weapon = null; hasHeld = false;
+        team = p.team; shown = p.name; skin = p.skin; hat = p.hat; weapon = null; hasHeld = false; stars = glider = null; string wear = Skin.Clean(p.skin); if (hat > 0) wear = Skin.With(Skin.With(wear, (int)Slot.Hat, 0, 0), (int)Slot.Hair, 0, 0); // a bucket over a top hat over a beehive won't fit
         var c = G.TeamColors[Mathf.Clamp(team, 0, G.MAX_TEAMS - 1)]; 
         vis = Pivot(transform, "Vis", Vector3.zero);
         cap = Pivot(vis, "Body", new Vector3(0, .62f, 0)).gameObject.AddComponent<CapsuleCollider>(); cap.radius = .33f; cap.height = 1.24f;
-        measured = false; doll = Doll.Make(vis, c, id, p.skin, true); wob = doll.wob; head = doll.head; legL = doll.legL; legR = doll.legR; armL = doll.armL; armR = doll.armR; pupils = doll.pupils; rest = doll.rest; emoter?.End(); emoter = new Emoter(doll);
+        measured = false; doll = Doll.Make(vis, c, id, wear, true); Models.Hat(doll.head, hat); wob = doll.wob; head = doll.head; legL = doll.legL; legR = doll.legR; armL = doll.armL; armR = doll.armR; pupils = doll.pupils; rest = doll.rest; emoter?.End(); emoter = new Emoter(doll);
         head.gameObject.AddComponent<SphereCollider>().radius = .33f / head.localScale.x; // same size target whatever the head
         hand = Pivot(vis, "Hand", new Vector3(.4f, 1f, .42f));
         bubble = Models.Ball(vis, new Vector3(0, .95f, 0), Vector3.one * 2.5f, c); bubbleMat = G.FadeMat(new Color(.6f, .95f, 1, .25f)); bubble.GetComponent<Renderer>().sharedMaterial = bubbleMat; bubble.SetActive(false);
@@ -340,7 +353,7 @@ public partial class Avatar3D : MonoBehaviour {
         armL.localEulerAngles = new Vector3(-s * 50 * w, 0, -22 - Mathf.Abs(air) * 1.6f + Mathf.Sin(phase * 1.7f) * 8);
         armR.localEulerAngles = new Vector3(-75 + pitch * .6f, -8, 0);
         head.localEulerAngles = new Vector3(Mathf.Clamp(pitch, -60, 60) * .8f, 0, Mathf.Sin(phase * .5f) * 5); hand.localEulerAngles = new Vector3(pitch, 0, 0);
-        low &= p.emote < 0; if (low || duck > 0) { duck = Mathf.MoveTowards(duck, low ? 1 : 0, dt / .15f); Crouch(Mathf.SmoothStep(0, 1, duck), s, w); }
+        low &= p.emote < 0 && !p.knocked && !p.gliding; if (low || duck > 0) { duck = Mathf.MoveTowards(duck, low ? 1 : 0, dt / .15f); Crouch(Mathf.SmoothStep(0, 1, duck), s, w); }
         // googly spring
         var push = transform.InverseTransformDirection(vel); push.z = 0; float sd = Mathf.Min(dt, .03f);
         jigV += (-jig * 220 - jigV * 5 - push * .25f + new Vector3(s * w, Mathf.Cos(phase * 2) * w, 0) * 5) * sd; jig = Vector3.ClampMagnitude(jig + jigV * sd, .06f);
@@ -348,7 +361,7 @@ public partial class Avatar3D : MonoBehaviour {
         if (bubble.activeSelf != p.Invuln) bubble.SetActive(p.Invuln);
         if (p.Invuln) { bubbleMat.color = new Color(.6f, .95f, 1, .22f + .1f * Mathf.Sin(Time.time * 14)); bubble.transform.localEulerAngles = new Vector3(0, Time.time * 90, Time.time * 50); bubble.transform.localScale = Vector3.one * ((2.4f + .08f * Mathf.Sin(Time.time * 9)) * (1 - .4f * duck)); }
         if (rig) rig.Tick(-1, false, vel); if (p.grappling) { rope.SetPosition(0, hand.position); rope.SetPosition(1, p.hook); }
-        bool act = emoter.Tick(p.emote, p.emoteAt); if (hand.gameObject.activeSelf == act) hand.gameObject.SetActive(!act);
+        bool act = emoter.Tick(p.emote, p.emoteAt) || p.knocked || p.gliding; if (hand.gameObject.activeSelf == act) hand.gameObject.SetActive(!act); Royale(p);
         var cam = Camera.main; if (!cam) return;
         if (Time.time > nextSee) { // enemies' names do not show through walls
             nextSee = Time.time + .15f; var me = G.Me; float dist = Vector3.Distance(cam.transform.position, head.position);

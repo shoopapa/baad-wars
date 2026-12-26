@@ -106,8 +106,10 @@ public partial class UI {
     // ---------- icons: the real 3D models, photographed once ----------
     static readonly Dictionary<(Item, int), RenderTexture> icons = new Dictionary<(Item, int), RenderTexture>(); static RenderTexture milk; static readonly RenderTexture[] coins = new RenderTexture[3], bedPics = new RenderTexture[4];
     static Texture Icon(Item i, int tier) => icons.TryGetValue((i, i == Item.Bat || i == Item.Wool ? tier : 1), out var t) && t && t.IsCreated() ? t : null;
+    static int moreIcons;
     static void BuildIcons() {
-        if (milk && milk.IsCreated()) return; // also rebuilds after the graphics device was lost
+        if (milk && milk.IsCreated()) { if (moreIcons < G.ITEMS) { var it = (Item)moreIcons++; bool gun = G.Gun(it) != null; icons[(it, 1)] = Photo(p => Models.Weapon(it, p), gun || it == Item.Grapple ? (Vector3?)null : new Vector3(16, 205, 0), it == Item.Cannon ? 1.35f : gun ? 2.1f : 1.1f); } return; } // the battle royale's things: one a frame, so nobody notices
+        moreIcons = (int)Item.Grapple; // also starts over after the graphics device was lost
         for (int t = 1; t <= G.Melee.Length; t++) { int k = t; icons[(Item.Bat, t)] = Photo(p => Models.Weapon(Item.Bat, p, k)); }
         for (int t = 2; t <= 4; t++) { int k = t; icons[(Item.Wool, t)] = Photo(p => Models.Weapon(Item.Wool, p, k)); }
         for (var i = Item.Pistol; i < Item.Grapple; i++) { var it = i; icons[(i, 1)] = Photo(p => Models.Weapon(it, p), null, G.Gun(it) != null ? 2.1f : 1); /* guns are dark, and so is what they're shown on */ }
