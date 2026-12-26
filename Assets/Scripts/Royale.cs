@@ -94,7 +94,7 @@ public static class Royale {
         RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, inside ? 3 : fogNear, k); RenderSettings.fogEndDistance = Mathf.Lerp(RenderSettings.fogEndDistance, inside ? 45 : fogFar, k); RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, inside ? Purple : fogTint, k); PlayerCtl.I.cam.backgroundColor = Color.Lerp(G.map.sky, Purple, Mathf.InverseLerp(fogFar, 45, RenderSettings.fogEndDistance));
     }
     public static void HideWall(bool h) { if (wall) wall.gameObject.SetActive(!h); if (h) foreach (var e in eyes) if (e) e.gameObject.SetActive(false); }
-    public static void ClearSky() { if (foggy) { RenderSettings.fogStartDistance = fogNear; RenderSettings.fogEndDistance = fogFar; RenderSettings.fogColor = fogTint; } foggy = false; }
+    public static void ClearSky() { if (foggy) { RenderSettings.fogStartDistance = fogNear; RenderSettings.fogEndDistance = fogFar; RenderSettings.fogColor = fogTint; if (PlayerCtl.I && G.map != null) PlayerCtl.I.cam.backgroundColor = G.map.sky; } foggy = false; }
     static void Wall() {
         const int N = 64; const float TOP = 130; wall = Models.Root("Wolf Fog", G.map.root).transform; var v = new List<Vector3>(); var tri = new List<int>();
         for (int i = 0; i <= N; i++) { float a = i * 6.2832f / N; var p = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); v.Add(p); v.Add(p + Vector3.up * TOP); }
@@ -114,7 +114,7 @@ public partial class Game {
     int thingId, crates; float nextTake, nextFogHurt; readonly Dictionary<int, (int who, float since)> helping = new Dictionary<int, (int, float)>(); readonly Dictionary<int, int> downBy = new Dictionary<int, int>(); readonly Dictionary<int, float> glideUntil = new Dictionary<int, float>(), usingSince = new Dictionary<int, float>();
     /// Puts everyone in a team that exists and has room. Friends end up together unless they pick otherwise.
     void FitRoyale() {
-        var r = BattleRules.Next; var people = G.players.Values.Where(p => !p.bot).OrderBy(p => p.id).ToList(); int teams = Royale.TeamsFor(r, people.Count); if (r.SquadSize > 1 && people.Count >= teams * r.SquadSize) teams = Mathf.Min(teams + 1, G.MAX_TEAMS); /* every place taken: a spare team, or nobody could swap */ if (teams != G.royaleTeams) { G.royaleTeams = teams; SendPhase(); }
+        var r = BattleRules.Next; if (r.SquadSize > fitted) foreach (var p in G.players.Values) p.team = -1; fitted = r.SquadSize; /* bigger flocks: friends together, not against each other */ var people = G.players.Values.Where(p => !p.bot).OrderBy(p => p.id).ToList(); int teams = Royale.TeamsFor(r, people.Count); if (r.SquadSize > 1 && people.Count >= teams * r.SquadSize) teams = Mathf.Min(teams + 1, G.MAX_TEAMS); /* every place taken: a spare team, or nobody could swap */ if (teams != G.royaleTeams) { G.royaleTeams = teams; SendPhase(); }
         var n = new int[teams]; foreach (var p in people) { int t = p.team; if (t < 0 || t >= teams || n[t] >= r.SquadSize) t = System.Array.FindIndex(n, x => x < r.SquadSize); n[t]++; if (t != p.team) { p.team = t; SendPlayer(p); } }
     }
     /// The circles, the chests, the loot and everybody in the air above it all.
@@ -134,7 +134,7 @@ public partial class Game {
         var s = Royale.Stages[stage]; float pace = BattleRules.Now.StormPace, first = stage == 0 ? Royale.r1 : fogFirst; fogFirst = first; float r = first * s.size; var j = Random.insideUnitCircle * Mathf.Max(0, Royale.r1 - r) * .9f; var next = Royale.c1 + new Vector3(j.x, 0, j.y);
         Net.ToAll(Msg.Zone, stage, Royale.c1, Royale.r1, next, r, s.wait * pace, s.shrink * pace);
     }
-    float fogFirst, zoneAgain;
+    float fogFirst, zoneAgain; int fitted;
     void Drop(Item item, int count, Vector3 pos, int by = -1) => Net.ToAll(Msg.LootAdd, thingId++, (int)item, count, pos, by);
     /// Puts things in a ring around a spot, on whatever is under it.
     void Scatter(List<(Item, int)> l, Vector3 mid, float size, int by, float turn = 0, float arc = 360) {
@@ -176,6 +176,7 @@ public partial class Game {
     }
     /// Shield first, a helmet for the head, and squadmates get knocked down instead of out. True: nobody died of it here, or it's been dealt with.
     void HurtRoyale(PlayerInfo v, float dmg, PlayerInfo by, string how, bool head) {
+        if (v.knocked && Time.time < v.bleedAt - Royale.DOWN_TIME + .35f) return; // the rest of the blast that knocked them over
         if (how == UI.ItemNames[(int)Item.Sniper] && !head) dmg *= Royale.SNIPER;
         if (head && v.helmet > 0 && !v.knocked) { float gun = 2; for (int i = 0; i < UI.ItemNames.Length; i++) if (UI.ItemNames[i] == how && G.Gun((Item)i) is GunStats g) gun = g.head; dmg = Mathf.Min(dmg / gun, Royale.HELMET_CAP); v.helmet--; if (v.helmet == 0) v.hat = 0; Net.ToAll(Msg.Bonk, v.id, v.helmet > 0 ? 0 : 1); head = false; }
         int all = Mathf.Max(1, Mathf.RoundToInt(Mathf.Min(dmg, 400))), left = all; bool past = how == "fog" || how == "gravity" || v.knocked; // the fog and the ground don't care about shields
@@ -188,7 +189,7 @@ public partial class Game {
     /// Everything they had, on the ground. Then, if nobody in the team is on their feet, the rest of it goes too.
     void OutRoyale(PlayerInfo v) {
         var l = new List<(Item, int)>(); for (int i = 1; i < G.ITEMS; i++) if (v.items[i] > 0 && (i != (int)Item.Grapple || BattleRules.Now.Hooks == 0)) l.Add(((Item)i, v.items[i])); if (v.helmet > 0 && v.helmet == Royale.HatHits(v.hat)) l.Add((v.hat == 1 ? Item.Bucket : Item.Helm, 1));
-        Scatter(l, v.pos, .7f + l.Count * .12f, -1, v.id * 50); v.items = new int[G.ITEMS]; v.items[0] = 1; v.knocked = v.gliding = v.usingItem = false; v.shield = v.helmet = v.hat = 0; downBy.Remove(v.id); helping.Remove(v.id);
+        Scatter(l, v.pos, .7f + l.Count * .12f, -1, v.id * 50); v.items = new int[G.ITEMS]; v.items[0] = 1; v.knocked = v.gliding = v.usingItem = false; v.shield = v.helmet = v.hat = 0; downBy.Remove(v.id); StopHelp(v.id);
     }
     void WipeRoyale(int team) { if (Royale.Standing(team) == 0) foreach (var p in G.players.Values.Where(p => p.team == team && p.alive && p.knocked).ToList()) if (G.phase == Phase.Playing) Kill(p, KnockedBy(p), "last one standing"); }
 

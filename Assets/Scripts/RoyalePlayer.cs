@@ -27,7 +27,7 @@ public partial class PlayerCtl {
     void Slots(PlayerInfo me) {
         for (int s = 0; s < 2; s++) if (slots[s] != Item.Bat && me.items[(int)slots[s]] <= 0) slots[s] = Item.Bat;
         for (int i = 0; i < G.ITEMS; i++) {
-            var g = (Item)i; if (me.items[i] <= 0 || G.Gun(g) == null || slots[0] == g || slots[1] == g) continue; int s = slots[0] == Item.Bat ? 0 : slots[1] == Item.Bat ? 1 : -1; if (s < 0) break; slots[s] = g;
+            var g = (Item)i; if (me.items[i] <= 0 || G.Gun(g) == null || slots[0] == g || slots[1] == g) continue; int s = slots[0] == Item.Bat ? 0 : slots[1] == Item.Bat ? 1 : -1; if (s < 0) break; slots[s] = g; mags[i] = G.Gun(g).mag;
             if (G.Gun(held) != null && me.items[(int)held] <= 0 || held == Item.Bat && slots[1 - s] == Item.Bat) Select(g); // swapped, or your first one
         }
         if (me.items[(int)lastThrow] <= 0) for (var i = Item.Frag; i <= Item.SheepBomb; i++) if (me.items[(int)i] > 0) { lastThrow = i; break; }

@@ -70,7 +70,7 @@ public partial class PlayerCtl : MonoBehaviour {
     // ---------- per frame ----------
     void Update() {
         if (G.map == null || G.phase == Phase.Menu) { active = false; released = false; move = Vector2.zero; crouchHeld = false; Keys.Grab(false); Drop(); ThirdPerson(null); vmRoot.gameObject.SetActive(false); return; }
-        cam.backgroundColor = G.map.sky;
+        if (!G.Royale || G.phase != Phase.Playing || Royale.stage < 0) cam.backgroundColor = G.map.sky; // the fog has its own
         bool can = G.phase == Phase.Playing && !G.shopOpen;
         bool was = !released; released = UI.Paused;
         bool locked = can && !released; Keys.Grab(locked);

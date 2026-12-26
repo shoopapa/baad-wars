@@ -127,12 +127,13 @@ public partial class UI : MonoBehaviour { // the shop and hurt arrows are in Sho
         }
         if (G.shopOpen) return;
         if (G.Royale) RoyaleHud(me, pc, cx); else { BedBars(pc); Waiting(pc); TopStrip(); }
+        bool scores = Keys.Held(Act.Scores) || lookScores || ShowScores; if (G.Royale && scores) return; // the big map and the scores are up
         for (int n = 0, i = G.feed.Count - 1; i >= 0 && n < 4; i--, n++) Txt(new Rect(16, (G.Royale ? 262 : 60) + n * 24, W - 32, 24), G.feed[i], FeedSize(G.feed[i]), Color.white, TextAnchor.MiddleRight, true);
         if (Time.time < G.bannerUntil && !string.IsNullOrEmpty(G.banner)) {
             Tilt(new Vector2(cx, 190), Mathf.Sin(Time.time * 5) * 2, 1 + Mathf.Abs(Mathf.Sin(Time.time * 6)) * .05f);
             Txt(new Rect(40, 120, W - 80, 140), G.banner, 50, Color.yellow, TextAnchor.MiddleCenter, true); GUI.matrix = baseM;
         }
-        if ((Keys.Held(Act.Scores) || lookScores || ShowScores) && !G.shopOpen && !G.Royale) Scores(150);
+        if (scores) Scores(150);
     }
     readonly Dictionary<string, int> feedSizes = new Dictionary<string, int>();
     /// One line per message, so a long one gets smaller letters, down to where it still reads, before it runs into the clock.
