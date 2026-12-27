@@ -219,7 +219,7 @@ public class ShopTag : MonoBehaviour { public int team; }
 Net.cs / Game.cs (LEAD):
   Net.ToServer(Msg m, params object[] args)   args: int,float,bool,string,Vector3,Vector3Int,(enums cast to int)
   Net.isHost ; Net.Host(string playerName) ; Net.Join(string ip,string playerName) ; Net.Leave() ; Net.status (string) ; Net.LocalIP (string)
-  Net.found : Dictionary<string,string> ip -> server name (LAN discovery, auto-filled on the menu) ; Net.busy : the ips that are in a match
+  Net.found : Dictionary<string,string> ip -> server name (LAN discovery, auto-filled on the menu) ; Net.busy : the ips that are in a match ; Net.Waiting : too late, in line for their lobby
   Payloads C->S (exact order):
    State(pos Vector3, yaw float, pitch float, held int, grappling bool, hook Vector3)   -- sent by Game itself from PlayerCtl
    Hit(targetId int, dmg float, head bool, weapon int, dir Vector3)   server applies upgrades, invuln, team check

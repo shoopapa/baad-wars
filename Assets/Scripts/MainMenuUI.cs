@@ -10,9 +10,9 @@ public partial class UI {
         (Mode.Royale, "BAAD ROYALE", "Loot the valley, mind the fog. Last flock gets the crown.", "SOLO, DUOS OR SQUADS", new Color(.5f, .35f, .7f)),
         (Mode.Campaign, "CAMPAIGN", "Something is wrong on the farm.", "STORY", new Color(.25f, .5f, .75f)),
     };
-    string menu = "main"; float menuAt; readonly RenderTexture[] art = new RenderTexture[3]; Mode hosting = Mode.Battle; // which mode the page with the HOST button is for
+    string menu = "main"; float menuAt, waitAt; readonly RenderTexture[] art = new RenderTexture[3]; Mode hosting = Mode.Battle; // which mode the page with the HOST button is for
     void Go2(string p) { if (menu == "battle") SaveName(); menu = p; menuAt = Time.unscaledTime; Sfx.Play2D("click", .5f); }
-    void MenuBack() { if (menu != "main") Go2(menu == "modes" ? "main" : "modes"); }
+    void MenuBack() { if (Net.Waiting) StopWaiting(); else if (menu != "main") Go2(menu == "modes" ? "main" : "modes"); }
 
     /// Pictures for the mode cards. From Update, because it uses a camera.
     void MenuUpdate() {
@@ -26,9 +26,19 @@ public partial class UI {
     void Menu() {
         float slide = 1 - Mathf.Pow(1 - Mathf.Clamp01((Time.unscaledTime - menuAt) / .3f), 3);
         if (menu != "main") Fill(new Rect(0, 0, W, H), new Color(.05f, .03f, .1f, .87f * slide));
+        if (Net.Waiting) { WaitPage(); return; } waitAt = Time.unscaledTime;
         switch (menu) { case "modes": PickMode(slide); break; case "battle": BattlePage(); break; case "campaign": CampaignPage(); break; default: Front(slide); break; }
         if (menu != "main" && menu != "battle") Txt(new Rect(0, 600, W, 34), Net.status, 20, Color.yellow);
         Txt(new Rect(W - 412, 692, 400, 22), "v" + (Loader.Dev ? "dev" : Loader.Version.ToString()), 14, Color.white, TextAnchor.MiddleRight); UpdateLine();
+    }
+    void StopWaiting() { Net.Leave(); Net.status = ""; Sfx.Play2D("click", .5f); }
+    /// Too late for this match. The host lets you in when it's over (see Net.Admit), so there's nothing to do here but give up.
+    void WaitPage() {
+        if (menu == "main") Fill(new Rect(0, 0, W, H), new Color(.05f, .03f, .1f, .87f));
+        Title(100, "YOU'RE IN LINE", 60, Pink); var r = new Rect(W / 2 - 300, 180, 600, 370); Box(r, Panel);
+        Txt(new Rect(r.x, r.y + 24, r.width, 40), Net.WAITING, 28, Color.yellow); Txt(new Rect(r.x + 50, r.y + 76, r.width - 100, 90), "You're let in automatically as soon as they're back in the lobby. " + (Web.On ? "Just keep this page open." : "Just keep the game open."), 21, Cream);
+        int s = (int)(Time.unscaledTime - waitAt); Txt(new Rect(r.x, r.y + 180, r.width, 40), $"Waiting {s / 60}:{s % 60:00}, {s} sheep counted", 24, Color.white);
+        if (Btn(new Rect(r.x + 150, r.y + 260, 300, 70), "STOP WAITING", Bad, 26)) StopWaiting();
     }
     static Texture2D fade;
     /// Solid on the left, clear on the right. One stretched picture: strips side by side leave gaps on sharp screens.
@@ -75,7 +85,7 @@ public partial class UI {
         for (int i = 0; i < found.Count && i < 5; i++) {
             float y = y0 + 52 + i * 58; Box(new Rect(x + 16, y, 368, 52), new Color(.32f, .3f, .45f), 3);
             bool busy = Net.busy.Contains(found[i].Key); Txt(new Rect(x + 28, y + 4, 240, 26), found[i].Value, 19, Color.white, TextAnchor.MiddleLeft); Txt(new Rect(x + 28, y + 27, 240, 20), found[i].Key + (busy ? "   IN A MATCH" : ""), 14, busy ? Color.yellow : Cream, TextAnchor.MiddleLeft);
-            if (Btn(new Rect(x + 280, y + 7, 94, 38), "JOIN", Go, 20, !busy)) { SaveName(); Net.Join(found[i].Key, playerName); }
+            if (Btn(new Rect(x + 280, y + 7, 94, 38), busy ? "WAIT" : "JOIN", Go, 20)) { SaveName(); Net.Join(found[i].Key, playerName); }
         }
         Txt(new Rect(0, 540, W, 40), Net.status, 22, Color.yellow);
     }

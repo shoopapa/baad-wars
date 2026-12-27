@@ -209,7 +209,7 @@ public partial class Game : MonoBehaviour {
     int SmallestTeam() => Enumerable.Range(0, G.TeamCount).OrderBy(t => G.players.Values.Count(p => p.team == t && !p.bot)).First();
     public void ServerBegin(string n, Mode mode) { G.mode = mode; BuildMap(G.Royale ? G.ROYALE_MAP : 0, true); G.phase = Phase.Lobby; var p = new PlayerInfo { id = 0, name = n, skin = UI.MySkin }; G.players[0] = p; SendPlayer(p); BattleRules.Load(); SendRules(); SendPhase(); if (G.Royale) FitRoyale(); }
     void SendPhase() { var a = new List<object> { (int)G.mode, G.royaleTeams, (int)G.phase, G.mapIndex, G.winner, Time.time - G.matchStart, overUntil - Time.time }; for (int t = 0; t < G.TeamCount; t++) a.Add(placed[t]); Net.ToAll(Msg.PhaseSet, a.ToArray()); }
-    /// Only from the lobby: Net turns people away the rest of the time.
+    /// Only from the lobby: Net makes people wait the rest of the time.
     public void ServerJoin(int id, string n) {
         if (n.Length > 16) n = n.Substring(0, 16); n = n.Replace("<", "").Replace(">", "");
         var p = new PlayerInfo { id = id, name = n, team = G.Royale ? 0 : SmallestTeam() };
