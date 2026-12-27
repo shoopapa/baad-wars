@@ -57,7 +57,7 @@ public partial class UI {
             if (Btn(new Rect(x + 266, y0 + 262, 110, 52), "JOIN", Pink, 24, ip.Trim() != "")) { SaveName(); Net.Join(ip, playerName); }
         }
         x = W / 2 + 10; Box(new Rect(x, y0, 400, 350), Panel); Txt(new Rect(x, y0 + 10, 400, 34), "WITH FRIENDS", 24, Color.yellow);
-        Txt(new Rect(x + 28, y0 + 60, 344, 270), Web.Hosted ? "This page comes from your friend's game.\n\nJoin while they're in the lobby. During a match the door is shut.\n\nIf they close the game, this page stops working too." : "One friend needs the desktop game: they press HOST A GAME.\n\nTheir lobby shows an address at the top left. Type it here, or open it in your browser.\n\nYou both need to be on the same Wi-Fi.", 19, Cream, TextAnchor.UpperLeft);
+        Txt(new Rect(x + 28, y0 + 60, 344, 270), Web.Hosted ? "This page comes from your friend's game.\n\nIn the middle of a match? Then you wait here, and you're let in when it's over.\n\nIf they close the game, this page stops working too." : "One friend needs the desktop game: they press HOST A GAME.\n\nTheir lobby shows an address at the top left. Type it here, or open it in your browser.\n\nYou both need to be on the same Wi-Fi.", 19, Cream, TextAnchor.UpperLeft);
         Txt(new Rect(0, 540, W, 40), Net.status, 22, Color.yellow);
     }
 }

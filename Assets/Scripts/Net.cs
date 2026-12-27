@@ -35,7 +35,7 @@ public static class Net {
 
     class Conn {
         public int id = -1; public float killAt; public TcpClient c; public readonly BlockingCollection<byte[]> outq = new BlockingCollection<byte[]>(); public volatile bool dead; int waiting;
-        public uint key; public EndPoint ep; public readonly IPAddress ip; public float heard = -9, fastUntil = -9; public readonly PeerClock clock = new PeerClock(); public string report = ""; // UDP side: key proves it's them, ep is where they are
+        public uint key; public EndPoint ep; public readonly IPAddress ip; public float heard = -9, fastUntil = -9; public readonly PeerClock clock = new PeerClock(); public string inLine, report = ""; // inLine: the name of someone waiting for the lobby. UDP side: key proves it's them, ep is where they are
         readonly MemoryStream now = new MemoryStream(); public readonly bool web;
 #if UNITY_WEBGL // the page's one connection. No threads here: the browser collects what comes in, Pump picks it up
         public bool Backlog => Web.Backlog;
@@ -121,7 +121,12 @@ public static class Net {
     /// Tells them first, so they see why, then hangs up a second later in case they didn't go by themselves.
     public static void Kick(int id) { foreach (var c in conns) if (c.id == id) Dismiss(c, "The host kicked you out"); }
     static void Dismiss(Conn c, string why) { c.Send(Frame(Msg.Kicked, Pk.Enc(new object[] { why }))); c.Flush(); c.killAt = Time.unscaledTime + 1; }
-    public const string STARTED = "That match already started. Join when they're back in the lobby.";
+    /// Too late for the lobby: they stay connected, hear nothing of the match, and Poll lets them in when the host is back. Nobody has to try again.
+    public const string WAITING = "They're in the middle of a match"; public static bool Waiting => server != null && G.phase == Phase.Menu && status == WAITING;
+    static void Admit(Conn c, string name) {
+        if (G.Royale && Friends >= G.MAX_TEAMS - 1) { Dismiss(c, "That barn is full"); return; }
+        c.id = nextId++; c.key = BitConverter.ToUInt32(Guid.NewGuid().ToByteArray(), 0) | 1; if (udp != null && !c.web) c.Send(Frame(Msg.Link, Pk.Enc(new object[] { (int)c.key }))); if (c.inLine != null) ToOne(c.id, Msg.Notice, "You're in!"); c.inLine = null; Sync.Everyone = 5; Game.I.ServerJoin(c.id, name);
+    }
     public static string LocalIP { get {
         if (ipCache != null) return ipCache;
         try { using var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0); s.Connect("192.168.255.254", 9); ipCache = ((IPEndPoint)s.LocalEndPoint).Address.ToString(); } catch { ipCache = "127.0.0.1"; }
@@ -144,15 +149,15 @@ public static class Net {
 #endif
         foreach (var c in conns) if (c.killAt > 0 && Time.unscaledTime > c.killAt) c.Kill();
         bool lost = false; while (gone.TryDequeue(out var g)) { if (g == server) { lost = true; continue; } if (conns.Remove(g) && g.id >= 0) Game.I.ServerLeft(g.id); }
+        if (isHost && G.phase == Phase.Lobby) foreach (var c in conns) if (c.inLine != null && !c.dead && c.killAt == 0) Admit(c, c.inLine); // first come, first in
         PollFast(); int n = 0;
         while (n++ < 2000 && inq.TryDequeue(out var q)) try {
             if (!isHost) { if (q.Item1 != server) continue; if (q.Item2 == Msg.State) Sync.FromHost(q.Item3, 0, q.Item3.Length); else if (q.Item2 == Msg.Link) Link(new Pk(q.Item3)); else Game.I.Client(q.Item2, new Pk(q.Item3)); }
             else if (q.Item1.id < 0) { if (q.Item2 == Msg.Hello && q.Item1.killAt == 0) {
                 var pk = new Pk(q.Item3); string nm = null, ver = null; try { nm = pk.S(); ver = pk.S(); } catch { }
                 if (ver != Loader.Version.ToString()) { if (q.Item1.web) Dismiss(q.Item1, "The host has another version. Reload this page"); else q.Item1.Kill(); } // different build: they need to update first
-                else if (G.phase != Phase.Lobby) { Debug.Log("Net: turned someone away, not in the lobby"); Dismiss(q.Item1, STARTED); }
-                else if (G.Royale && Friends >= G.MAX_TEAMS - 1) Dismiss(q.Item1, "That barn is full");
-                else { q.Item1.id = nextId++; q.Item1.key = BitConverter.ToUInt32(Guid.NewGuid().ToByteArray(), 0) | 1; if (udp != null && !q.Item1.web) q.Item1.Send(Frame(Msg.Link, Pk.Enc(new object[] { (int)q.Item1.key }))); Sync.Everyone = 5; Game.I.ServerJoin(q.Item1.id, nm); }
+                else if (G.phase != Phase.Lobby) { Debug.Log("Net: someone is waiting for the lobby"); q.Item1.inLine = nm; q.Item1.Send(Frame(Msg.Notice, Pk.Enc(new object[] { WAITING }))); }
+                else Admit(q.Item1, nm);
             } }
             else if (q.Item2 == Msg.State) Sync.FromFriend(q.Item1.id, q.Item1.clock, q.Item3, 0, q.Item3.Length);
             else Game.I.Server(q.Item1.id, q.Item2, new Pk(q.Item3));

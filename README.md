@@ -43,14 +43,14 @@ Everyone needs to be on the same Wi-Fi or home network. Guest, school and office
 3. Not in the list? Type the host's IP (the host sees it in the lobby) and press **JOIN**.
 4. The host presses **START THE VIOLENCE**.
 
-You can only join while the host is in the lobby. During a match the list says **IN A MATCH**, and **JOIN** works again once they're back. That also goes for anyone who drops out halfway.
+Too late? You get in from the lobby, not in the middle of a match. The list then says **IN A MATCH**: press **WAIT**, and you're let in automatically when the host is back in the lobby. That also goes for anyone who drops out halfway.
 
 ### Join from a browser
 
 Friends don't have to install anything. Somebody still hosts from the desktop game, and everybody needs to be on the same network.
 
 1. The host's lobby shows an address at the top left, like `http://192.168.1.23:7790`. Click it to copy it.
-2. Friends open that in Chrome, Edge, Firefox or Safari on a computer, and press **JOIN THE GAME**.
+2. Friends open that in Chrome, Edge, Firefox or Safari on a computer, and press **JOIN THE GAME**. If a match is going on, they wait on that page and are let in when it's over.
 
 Or they go to [the browser version](https://shoopapa.github.io/baad-wars/), pick **PLAY > BAAD WARS** and type the host's IP there. That page also plays against bots, without anybody hosting.
 
@@ -170,7 +170,7 @@ Changes outside `Assets/Scripts` (shaders, `Assets/Boot`, project settings, Unit
 - `-autolobby -testsettings dir` checks every setting. It waits for a second copy with `-autojoin 127.0.0.1 -testsettingsjoin dir`.
 - `-autolobby -testskill 4` lets bots of each skill fight the next one up, 4 matches each, then plays whole matches with odd settings. With `-batchmode -nographics` it runs without a window, much faster than real time.
 
-**Testing joining:** start one copy with `-autolobby -testjoin dir` and a second with `-testjoiner dir`. It checks that people get in from the lobby and never during a match or on the end screen. Other tests that need a friend in the match: `-autolobby -autostart 1` starts it once one is in.
+**Testing joining:** start one copy with `-autolobby -testjoin dir` and a second with `-testjoiner dir`. It checks that people get in from the lobby, never during a match or on the end screen, and that whoever is late waits and is let in after it. Other tests that need a friend in the match: `-autolobby -autostart 1` starts it once one is in.
 
 **Testing Baad Royale:**
 - `-autoroyale squad=2,flock=2 -testroyale dir` checks every rule one by one, then that a normal match still works.
